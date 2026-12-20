@@ -2,22 +2,23 @@ import React, { useEffect, useState } from 'react';
 import {
   AlertOctagon,
   CheckCircle,
+  Crosshair,
   FolderKanban,
   LayoutGrid,
   Maximize2,
   Volume2,
   VolumeX,
+  Zap,
 } from 'lucide-react';
 import { SCENARIOS } from '../data/scenarios';
-import { Scenario } from '../types/console';
+import { OverlayStyle, Scenario } from '../types/console';
 
 interface TopBarProps {
   activeScenario: Scenario;
   muted: boolean;
   onOpenLauncher: () => void;
   onSelectScenario: (id: Scenario['id']) => void;
-  onTriggerTestAlert: () => void;
-  onTriggerTestPassed: () => void;
+  onTriggerTestOverlay: (style: OverlayStyle) => void;
   onResetLayout: () => void;
   onToggleMute: () => void;
 }
@@ -27,8 +28,7 @@ export const TopBar: React.FC<TopBarProps> = ({
   muted,
   onOpenLauncher,
   onSelectScenario,
-  onTriggerTestAlert,
-  onTriggerTestPassed,
+  onTriggerTestOverlay,
   onResetLayout,
   onToggleMute,
 }) => {
@@ -95,7 +95,7 @@ export const TopBar: React.FC<TopBarProps> = ({
 
       <div className="bw-topbar-center">
         <span className="bw-top-telemetry">
-          TUNNEL: <strong>WG-TOR-4HOP</strong>
+          MODULES: <strong>11 ACTIVE</strong>
         </span>
         <span className="bw-top-sep">|</span>
         <span className="bw-top-telemetry">
@@ -104,24 +104,41 @@ export const TopBar: React.FC<TopBarProps> = ({
       </div>
 
       <div className="bw-topbar-right">
-        {/* Manual Overlay Test Triggers as specified in Section 5 */}
+        <button
+          type="button"
+          data-testid="test-breach-btn"
+          className="bw-top-btn bw-top-btn-amber"
+          onClick={() => onTriggerTestOverlay('BREACH')}
+          title="Test Breach Animation"
+        >
+          <Zap size={12} /> BREACH
+        </button>
+        <button
+          type="button"
+          data-testid="test-orbit-btn"
+          className="bw-top-btn"
+          onClick={() => onTriggerTestOverlay('SATELLITE_LOCK')}
+          title="Test Orbital Lock Animation"
+        >
+          <Crosshair size={12} /> ORBIT
+        </button>
         <button
           type="button"
           data-testid="test-alert-btn"
           className="bw-top-btn bw-top-btn-alert"
-          onClick={onTriggerTestAlert}
+          onClick={() => onTriggerTestOverlay('ALERT')}
           title="Test Fullscreen Intrusion Alert Overlay"
         >
-          <AlertOctagon size={13} /> ALERT
+          <AlertOctagon size={12} /> ALERT
         </button>
         <button
           type="button"
           data-testid="test-passed-btn"
           className="bw-top-btn bw-top-btn-passed"
-          onClick={onTriggerTestPassed}
+          onClick={() => onTriggerTestOverlay('PASSED')}
           title="Test Fullscreen Passed Overlay"
         >
-          <CheckCircle size={13} /> PASSED
+          <CheckCircle size={12} /> PASSED
         </button>
 
         <button
@@ -130,7 +147,7 @@ export const TopBar: React.FC<TopBarProps> = ({
           onClick={onResetLayout}
           title="Reset Floating Window Positions"
         >
-          <LayoutGrid size={13} /> TILE
+          <LayoutGrid size={12} /> TILE
         </button>
 
         <button
@@ -149,7 +166,7 @@ export const TopBar: React.FC<TopBarProps> = ({
           onClick={toggleFullscreen}
           title="Toggle Fullscreen"
         >
-          <Maximize2 size={13} />
+          <Maximize2 size={12} />
         </button>
 
         <span className="bw-top-clock">{clock}</span>

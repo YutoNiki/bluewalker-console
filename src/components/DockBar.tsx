@@ -1,10 +1,14 @@
 import React from 'react';
 import {
   Activity,
+  Binary,
   Camera,
   Database,
   Globe,
+  Network,
+  Orbit,
   Radar,
+  Radio,
   ScanFace,
   TerminalSquare,
 } from 'lucide-react';
@@ -22,13 +26,17 @@ export const DOCK_ITEMS: Array<{
   shortCode: string;
   icon: React.ReactNode;
 }> = [
-  { id: 'terminal', label: 'Tactical Shell', shortCode: 'TTY-0', icon: <TerminalSquare size={16} /> },
-  { id: 'globe', label: '3D Threat Globe', shortCode: 'GEO-3D', icon: <Globe size={16} /> },
-  { id: 'cctv', label: '4ch CCTV Matrix', shortCode: 'CCTV-4', icon: <Camera size={16} /> },
-  { id: 'biometrics', label: 'Super-Res Face ID', shortCode: 'BIO-68', icon: <ScanFace size={16} /> },
-  { id: 'radar', label: 'HQ-9 EW Radar', shortCode: 'FCR-EW', icon: <Radar size={16} /> },
-  { id: 'ledger', label: 'SWIFT Ledger Diff', shortCode: 'MT103', icon: <Database size={16} /> },
-  { id: 'telemetry', label: 'Crypto / FFT / FW', shortCode: 'SYS-RF', icon: <Activity size={16} /> },
+  { id: 'terminal', label: 'Shell', shortCode: 'TTY-0', icon: <TerminalSquare size={15} /> },
+  { id: 'globe', label: '3D Globe', shortCode: 'GEO-3D', icon: <Globe size={15} /> },
+  { id: 'topology', label: 'Node Graph', shortCode: 'TOPO-7', icon: <Network size={15} /> },
+  { id: 'packets', label: 'Hex Stream', shortCode: 'HEX-64', icon: <Binary size={15} /> },
+  { id: 'cctv', label: '4ch CCTV', shortCode: 'CCTV-4', icon: <Camera size={15} /> },
+  { id: 'biometrics', label: 'Face SR', shortCode: 'BIO-68', icon: <ScanFace size={15} /> },
+  { id: 'satellite', label: 'SAR Orbit', shortCode: 'KH-11', icon: <Orbit size={15} /> },
+  { id: 'voice', label: 'Voice Tap', shortCode: 'SRTP', icon: <Radio size={15} /> },
+  { id: 'radar', label: 'HQ-9 Radar', shortCode: 'FCR-EW', icon: <Radar size={15} /> },
+  { id: 'ledger', label: 'MT103 Diff', shortCode: 'SWIFT', icon: <Database size={15} /> },
+  { id: 'telemetry', label: 'FFT / FW', shortCode: 'SYS-RF', icon: <Activity size={15} /> },
 ];
 
 export const DockBar: React.FC<DockBarProps> = ({

@@ -1,4 +1,5 @@
 import React, { useEffect, useRef } from 'react';
+import { getScenarioCommandAtStep } from '../data/scenarios';
 import { Scenario } from '../types/console';
 
 export interface TerminalHistoryEntry {
@@ -34,46 +35,41 @@ export const TerminalWindow: React.FC<TerminalWindowProps> = ({
     }
   }, [history, typedCount, isExecuting, stepIndex]);
 
-  const isScenarioComplete = stepIndex >= scenario.commands.length;
-  const currentCmd = !isScenarioComplete ? scenario.commands[stepIndex] : null;
+  const isEndlessPhase = stepIndex >= scenario.commands.length;
+  const currentCmd = getScenarioCommandAtStep(scenario, stepIndex);
   // STRICT RULE: Only slice the actually typed characters. NEVER display upcoming ghost/grayed-out characters!
-  const visibleTypedText = currentCmd ? currentCmd.command.slice(0, typedCount) : '';
+  const visibleTypedText = currentCmd.command.slice(0, typedCount);
 
-  const progressPct = currentCmd
-    ? Math.min(100, Math.round((typedCount / Math.max(1, currentCmd.command.length)) * 100))
-    : 100;
+  const progressPct = Math.min(
+    100,
+    Math.round((typedCount / Math.max(1, currentCmd.command.length)) * 100)
+  );
 
   return (
     <div className="bw-terminal-root" data-testid="terminal-root">
-      {/* Tactical status sub-bar inside terminal */}
       <div className="bw-terminal-statusbar">
         <div className="bw-term-status-left">
           <span className="bw-pulse-dot" />
           <span className="bw-term-op">{scenario.codename}</span>
           <span className="bw-term-sep">//</span>
-          <span className="bw-term-step">
-            {currentCmd ? currentCmd.stepLabel : 'ALL OBJECTIVES COMPLETED'}
-          </span>
+          <span className="bw-term-step">{currentCmd.stepLabel}</span>
         </div>
         <div className="bw-term-status-right">
-          {currentCmd && (
-            <span className="bw-term-buf">
-              BUF {typedCount}/{currentCmd.command.length} ({progressPct}%)
-            </span>
-          )}
-          {isScenarioComplete && (
+          <span className="bw-term-buf">
+            BUF {typedCount}/{currentCmd.command.length} ({progressPct}%)
+          </span>
+          {isEndlessPhase && (
             <button
               type="button"
               className="bw-term-replay-btn"
               onClick={onResetScenario}
             >
-              RE-ARM SCENARIO
+              RESTART OP
             </button>
           )}
         </div>
       </div>
 
-      {/* Scrollable stdout & command log */}
       <div className="bw-terminal-output" ref={scrollRef} data-testid="terminal-output">
         {history.map((item) => {
           if (item.kind === 'banner') {
@@ -102,7 +98,7 @@ export const TerminalWindow: React.FC<TerminalWindowProps> = ({
         })}
 
         {/* Active Input Prompt Line — STRICTLY NO GHOST TEXT */}
-        {!isExecuting && currentCmd && (
+        {!isExecuting && (
           <div className="bw-term-active-line" data-testid="terminal-active-line">
             <span className="bw-term-prompt">{currentCmd.prompt}</span>{' '}
             <span className="bw-term-typed" data-testid="terminal-typed-text">
@@ -114,29 +110,23 @@ export const TerminalWindow: React.FC<TerminalWindowProps> = ({
 
         {isExecuting && (
           <div className="bw-term-executing">
-            <span className="bw-spinner-glyph">◢</span> EXECUTING PAYLOAD STREAM...
-          </div>
-        )}
-
-        {!isExecuting && isScenarioComplete && (
-          <div className="bw-term-complete-box">
-            <div>[✓] {scenario.codename} — ALL 4 TACTICAL PHASES EXECUTED.</div>
-            <div className="bw-term-complete-hint">
-              Press [R] or click &quot;RE-ARM SCENARIO&quot; to replay, or switch operation from the Top Bar.
-            </div>
+            <span className="bw-spinner-glyph">◢</span> EXECUTING TACTICAL STREAM...
           </div>
         )}
       </div>
 
-      {/* Subtle operator hint footer (contains no command spoiler/ghost text) */}
       <div className="bw-terminal-footer">
-        <span>KEYSTROKE ENGINE: [ANY KEY] +1 CHAR</span>
+        <span>[ANY KEY] +1 CHAR</span>
         <span>•</span>
         <span>[BACKSPACE] -1 CHAR</span>
         <span>•</span>
-        <span>[ENTER] EXECUTE PAYLOAD</span>
+        <span>[ENTER] EXECUTE</span>
         <span>•</span>
-        <span>GLOBAL CAPTURE: ACTIVE</span>
+        <span>
+          {isEndlessPhase
+            ? `ENDLESS LIVE-OPS ACTIVE (CMD #${stepIndex + 1})`
+            : `MISSION PHASE ${stepIndex + 1}/${scenario.commands.length}`}
+        </span>
       </div>
     </div>
   );

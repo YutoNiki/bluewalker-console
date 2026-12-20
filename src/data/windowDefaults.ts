@@ -8,19 +8,19 @@ export const createInitialWindows = (
   const safeW = Math.max(vw, 1024);
   const safeH = Math.max(vh, 680);
 
-  // Desktop usable area: topbar = 48px, bottom dock = 64px
-  const topOffset = 58;
-  const usableH = safeH - topOffset - 72;
+  const topOffset = 54;
+  const usableH = safeH - topOffset - 74;
 
-  const leftColW = Math.min(650, Math.floor(safeW * 0.45));
-  const rightColX = Math.min(safeW - 500, leftColW + 28);
-  const rightColW = Math.max(440, Math.min(660, safeW - rightColX - 18));
+  // Keep Terminal clear in top-left quadrant while staggering all 10 GUI popups cleanly around the workspace
+  const leftColW = Math.min(610, Math.floor(safeW * 0.43));
+  const midColX = Math.min(safeW - 520, Math.floor(safeW * 0.34));
+  const rightColX = Math.min(safeW - 470, leftColW + 22);
+  const rightColW = Math.max(420, Math.min(630, safeW - rightColX - 16));
 
-  const termH = Math.min(430, Math.max(300, Math.floor(usableH * 0.56)));
-  const bottomY = topOffset + termH + 12;
-  const bottomH = Math.max(230, usableH - termH - 12);
-
-  const halfRightH = Math.max(250, Math.floor((usableH - 12) / 2));
+  const termH = Math.min(410, Math.max(290, Math.floor(usableH * 0.54)));
+  const bottomY = topOffset + termH + 10;
+  const bottomH = Math.max(225, usableH - termH - 10);
+  const halfRightH = Math.max(245, Math.floor((usableH - 12) / 2));
 
   const isOpen = (id: WindowId) => openIds.includes(id);
 
@@ -31,14 +31,15 @@ export const createInitialWindows = (
       subtitle: 'PTS/0 • ENCRYPTED SSH-ED25519',
       isOpen: isOpen('terminal'),
       isMinimized: false,
-      x: 16,
+      x: 14,
       y: topOffset,
       width: leftColW,
       height: termH,
-      minWidth: 420,
+      minWidth: 400,
       minHeight: 240,
-      zIndex: 30,
+      zIndex: 40,
       accent: 'cyan',
+      pulseTick: 0,
     },
     globe: {
       id: 'globe',
@@ -50,10 +51,11 @@ export const createInitialWindows = (
       y: topOffset,
       width: rightColW,
       height: halfRightH,
-      minWidth: 360,
-      minHeight: 240,
+      minWidth: 350,
+      minHeight: 230,
       zIndex: 24,
       accent: 'cyan',
+      pulseTick: 0,
     },
     telemetry: {
       id: 'telemetry',
@@ -61,14 +63,15 @@ export const createInitialWindows = (
       subtitle: 'SPECTRUM ANALYZER & PORT MATRIX',
       isOpen: isOpen('telemetry'),
       isMinimized: false,
-      x: 16,
+      x: 14,
       y: bottomY,
       width: leftColW,
       height: bottomH,
-      minWidth: 380,
-      minHeight: 210,
+      minWidth: 370,
+      minHeight: 205,
       zIndex: 22,
       accent: 'amber',
+      pulseTick: 0,
     },
     cctv: {
       id: 'cctv',
@@ -77,13 +80,14 @@ export const createInitialWindows = (
       isOpen: isOpen('cctv'),
       isMinimized: false,
       x: rightColX,
-      y: topOffset + halfRightH + 12,
+      y: topOffset + halfRightH + 10,
       width: rightColW,
       height: halfRightH,
-      minWidth: 380,
-      minHeight: 250,
+      minWidth: 370,
+      minHeight: 240,
       zIndex: 25,
       accent: 'emerald',
+      pulseTick: 0,
     },
     biometrics: {
       id: 'biometrics',
@@ -91,14 +95,15 @@ export const createInitialWindows = (
       subtitle: 'ESRGAN 3-PASS • 68-PT ARCFACE MATCH',
       isOpen: isOpen('biometrics'),
       isMinimized: false,
-      x: Math.max(40, Math.floor(safeW * 0.5 - 270)),
-      y: Math.max(topOffset + 14, Math.floor(safeH * 0.14)),
-      width: 560,
-      height: 430,
-      minWidth: 440,
-      minHeight: 340,
+      x: Math.max(40, rightColX - 45),
+      y: Math.max(topOffset + 18, Math.floor(safeH * 0.13)),
+      width: Math.min(550, rightColW),
+      height: 410,
+      minWidth: 430,
+      minHeight: 320,
       zIndex: 26,
       accent: 'emerald',
+      pulseTick: 0,
     },
     radar: {
       id: 'radar',
@@ -106,14 +111,15 @@ export const createInitialWindows = (
       subtitle: 'PHASED ARRAY FCR • DRFM EW CONSOLE',
       isOpen: isOpen('radar'),
       isMinimized: false,
-      x: Math.max(36, rightColX - 30),
-      y: Math.max(topOffset + 20, topOffset + halfRightH - 30),
-      width: Math.min(540, rightColW),
-      height: 400,
-      minWidth: 360,
-      minHeight: 310,
+      x: Math.max(36, rightColX - 24),
+      y: Math.max(topOffset + 24, topOffset + halfRightH - 45),
+      width: Math.min(520, rightColW),
+      height: 385,
+      minWidth: 350,
+      minHeight: 295,
       zIndex: 27,
       accent: 'crimson',
+      pulseTick: 0,
     },
     ledger: {
       id: 'ledger',
@@ -121,14 +127,79 @@ export const createInitialWindows = (
       subtitle: 'SETTLEMENT QUEUE • HSM SHA-256 TAMPER',
       isOpen: isOpen('ledger'),
       isMinimized: false,
-      x: Math.max(32, rightColX - 40),
-      y: Math.max(topOffset + 16, Math.floor(safeH * 0.16)),
-      width: Math.min(620, rightColW + 40),
-      height: 430,
-      minWidth: 450,
-      minHeight: 320,
+      x: Math.max(32, rightColX - 36),
+      y: Math.max(topOffset + 16, Math.floor(safeH * 0.17)),
+      width: Math.min(600, rightColW + 20),
+      height: 410,
+      minWidth: 430,
+      minHeight: 300,
       zIndex: 28,
       accent: 'amber',
+      pulseTick: 0,
+    },
+    satellite: {
+      id: 'satellite',
+      title: 'KH-11 / SAR ORBITAL RECON',
+      subtitle: 'LEO SYNTHETIC APERTURE IMAGING',
+      isOpen: isOpen('satellite'),
+      isMinimized: false,
+      x: Math.max(40, rightColX - 60),
+      y: topOffset + 16,
+      width: Math.min(530, rightColW),
+      height: 375,
+      minWidth: 360,
+      minHeight: 270,
+      zIndex: 29,
+      accent: 'cyan',
+      pulseTick: 0,
+    },
+    packets: {
+      id: 'packets',
+      title: 'ROP SHELLCODE & HEX INJECTOR',
+      subtitle: 'RING-0 MEMORY CORRUPTION STREAM',
+      isOpen: isOpen('packets'),
+      isMinimized: false,
+      x: Math.max(30, midColX),
+      y: Math.max(topOffset + 40, bottomY - 40),
+      width: 500,
+      height: 305,
+      minWidth: 380,
+      minHeight: 220,
+      zIndex: 30,
+      accent: 'crimson',
+      pulseTick: 0,
+    },
+    voice: {
+      id: 'voice',
+      title: 'SIGINT VOIP / SRTP INTERCEPTOR',
+      subtitle: 'REAL-TIME VOICEPRINT & TRANSCRIPT',
+      isOpen: isOpen('voice'),
+      isMinimized: false,
+      x: Math.max(36, midColX + 40),
+      y: Math.max(topOffset + 28, Math.floor(safeH * 0.24)),
+      width: 510,
+      height: 330,
+      minWidth: 380,
+      minHeight: 240,
+      zIndex: 31,
+      accent: 'amber',
+      pulseTick: 0,
+    },
+    topology: {
+      id: 'topology',
+      title: 'LATERAL EXPLOIT TOPOLOGY',
+      subtitle: 'AD / SCADA NODE COMPROMISE GRAPH',
+      isOpen: isOpen('topology'),
+      isMinimized: false,
+      x: Math.max(44, rightColX - 16),
+      y: Math.max(topOffset + 32, topOffset + halfRightH - 25),
+      width: Math.min(540, rightColW),
+      height: 340,
+      minWidth: 380,
+      minHeight: 240,
+      zIndex: 32,
+      accent: 'emerald',
+      pulseTick: 0,
     },
   };
 };

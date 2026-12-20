@@ -157,7 +157,8 @@ export const FloatingWindow: React.FC<FloatingWindowProps> = ({
   return (
     <div
       data-window-id={win.id}
-      className={`bw-window bw-accent-${win.accent} ${isFocused ? 'is-focused' : ''}`}
+      data-pulse-tick={win.pulseTick || 0}
+      className={`bw-window bw-accent-${win.accent} ${isFocused ? 'is-focused' : ''} ${(win.pulseTick || 0) > 0 ? 'has-pulsed' : ''}`}
       style={{
         left: `${win.x}px`,
         top: `${win.y}px`,
@@ -167,6 +168,10 @@ export const FloatingWindow: React.FC<FloatingWindowProps> = ({
       }}
       onPointerDown={() => onFocus(win.id)}
     >
+      {/* Dynamic command-sync pulse flash keyed to pulseTick */}
+      {(win.pulseTick || 0) > 0 && (
+        <span key={win.pulseTick} className="bw-win-pulse-ring" aria-hidden="true" />
+      )}
       {/* Corner tactical brackets */}
       <span className="bw-corner bw-corner-tl" />
       <span className="bw-corner bw-corner-tr" />

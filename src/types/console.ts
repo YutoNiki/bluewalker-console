@@ -5,16 +5,33 @@ export type WindowId =
   | 'biometrics'
   | 'radar'
   | 'ledger'
-  | 'telemetry';
+  | 'telemetry'
+  | 'satellite'
+  | 'packets'
+  | 'voice'
+  | 'topology';
 
-export type OverlayType = 'ALERT' | 'PASSED' | null;
+export type OverlayStyle =
+  | 'ALERT'
+  | 'PASSED'
+  | 'BREACH'
+  | 'SATELLITE_LOCK'
+  | 'TRACE_EVADED'
+  | 'EMP_JAM';
 
 export interface OverlayPayload {
   id: number;
-  type: 'ALERT' | 'PASSED';
+  type: OverlayStyle;
   title: string;
   subtitle: string;
   code: string;
+}
+
+export interface HudNotification {
+  id: number;
+  tag: string;
+  message: string;
+  accent: 'cyan' | 'amber' | 'crimson' | 'emerald';
 }
 
 export interface WindowState {
@@ -31,6 +48,7 @@ export interface WindowState {
   minHeight: number;
   zIndex: number;
   accent: 'cyan' | 'amber' | 'crimson' | 'emerald';
+  pulseTick?: number; // Increments when a command updates/animates this window
 }
 
 export interface ModuleSimulationState {
@@ -41,11 +59,11 @@ export interface ModuleSimulationState {
   };
   cctv: {
     loopInjected: boolean;
-    selectedChannel: number | null; // null = 4-split matrix, 0..3 = zoomed channel
+    selectedChannel: number | null;
     alertChannel: number | null;
   };
   biometrics: {
-    passLevel: 0 | 1 | 2 | 3; // 0 = raw low-res mosaic, 1..3 = progressive ESRGAN super-res
+    passLevel: 0 | 1 | 2 | 3;
     isScanning: boolean;
     subjectName: string;
     subjectCode: string;
@@ -70,13 +88,46 @@ export interface ModuleSimulationState {
     breachedPorts: number[];
     signalSpike: boolean;
   };
+  satellite: {
+    orbitMode: 'OPTICAL_KH11' | 'SAR_SYNTHETIC' | 'THERMAL_IR';
+    zoomLevel: number; // 1.0 .. 4.5
+    lockedCoords: string;
+    targetLabel: string;
+    scanning: boolean;
+  };
+  packets: {
+    exploitActive: boolean;
+    payloadName: string;
+    ropAddress: string;
+    injectedBytes: number;
+    corruptionAlert: boolean;
+  };
+  voice: {
+    interceptActive: boolean;
+    frequencyMhz: string;
+    callerA: string;
+    callerB: string;
+    decryptPct: number;
+    transcriptLines: Array<{ speaker: string; text: string; lang: string }>;
+  };
+  topology: {
+    compromisedCount: number; // 1..7 nodes compromised progressively
+    activeEdgeIndex: number;
+    clusterName: string;
+  };
 }
 
 export interface CommandEffect {
   openWindows?: WindowId[];
-  focusTerminalAfter?: boolean;
+  pulseWindows?: WindowId[];
+  hudToasts?: Array<{
+    tag: string;
+    message: string;
+    accent: 'cyan' | 'amber' | 'crimson' | 'emerald';
+  }>;
+  screenGlitch?: boolean;
   overlay?: {
-    type: 'ALERT' | 'PASSED';
+    type: OverlayStyle;
     title: string;
     subtitle: string;
     code: string;

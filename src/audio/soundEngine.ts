@@ -28,7 +28,6 @@ class TacticalSoundEngine {
     return this.muted;
   }
 
-  // Crisp mechanical-tactical keystroke click
   public playKeystroke(pitchOffset = 0): void {
     const ctx = this.ensureContext();
     if (!ctx) return;
@@ -39,7 +38,7 @@ class TacticalSoundEngine {
     const filter = ctx.createBiquadFilter();
 
     filter.type = 'bandpass';
-    filter.frequency.setValueAtTime(1850 + (Math.random() * 350) + pitchOffset, now);
+    filter.frequency.setValueAtTime(1850 + Math.random() * 350 + pitchOffset, now);
     filter.Q.setValueAtTime(3.2, now);
 
     osc.type = 'triangle';
@@ -57,12 +56,10 @@ class TacticalSoundEngine {
     osc.stop(now + 0.032);
   }
 
-  // Subtle backspace tick
   public playBackspace(): void {
     this.playKeystroke(-280);
   }
 
-  // Command execution telemetry burst
   public playCommandExec(): void {
     const ctx = this.ensureContext();
     if (!ctx) return;
@@ -87,7 +84,6 @@ class TacticalSoundEngine {
     });
   }
 
-  // Stdout log line blip
   public playLogTick(isWarnOrErr = false): void {
     const ctx = this.ensureContext();
     if (!ctx) return;
@@ -98,7 +94,7 @@ class TacticalSoundEngine {
     osc.type = isWarnOrErr ? 'sawtooth' : 'sine';
     osc.frequency.setValueAtTime(isWarnOrErr ? 340 : 1420, now);
 
-    gain.gain.setValueAtTime(0.025, now);
+    gain.gain.setValueAtTime(0.022, now);
     gain.gain.exponentialRampToValueAtTime(0.0008, now + 0.018);
 
     osc.connect(gain);
@@ -107,7 +103,6 @@ class TacticalSoundEngine {
     osc.stop(now + 0.02);
   }
 
-  // Window open / UI engage sound
   public playWindowOpen(): void {
     const ctx = this.ensureContext();
     if (!ctx) return;
@@ -129,7 +124,6 @@ class TacticalSoundEngine {
     osc.stop(now + 0.12);
   }
 
-  // Biometric super-resolution pass chime
   public playBiometricPass(passNum: number): void {
     const ctx = this.ensureContext();
     if (!ctx) return;
@@ -151,7 +145,89 @@ class TacticalSoundEngine {
     });
   }
 
-  // Fullscreen RED ALERT klaxon + cascade staccato
+  // Cybernetic zero-day breach arpeggio + sub drop
+  public playBreachGlitch(): void {
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+
+    const now = ctx.currentTime;
+    const notes = [220, 440, 880, 1320, 660, 1760];
+    notes.forEach((f, i) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      const t = now + i * 0.032;
+      osc.type = i % 2 === 0 ? 'sawtooth' : 'square';
+      osc.frequency.setValueAtTime(f, t);
+      gain.gain.setValueAtTime(0.06, t);
+      gain.gain.exponentialRampToValueAtTime(0.001, t + 0.055);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(t);
+      osc.stop(t + 0.06);
+    });
+  }
+
+  // Satellite orbital lock sonar ping
+  public playOrbitalLock(): void {
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+
+    const now = ctx.currentTime;
+    [1380, 2070].forEach((f, idx) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      const t = now + idx * 0.14;
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(f, t);
+      gain.gain.setValueAtTime(0.08, t);
+      gain.gain.exponentialRampToValueAtTime(0.0008, t + 0.36);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(t);
+      osc.stop(t + 0.38);
+    });
+  }
+
+  // Counter-trace evaded downward stealth sweep
+  public playTraceEvade(): void {
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(1480, now);
+    osc.frequency.exponentialRampToValueAtTime(260, now + 0.28);
+    gain.gain.setValueAtTime(0.08, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.3);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.32);
+  }
+
+  // EMP / DRFM RF Jamming burst
+  public playEmpJam(): void {
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+
+    const now = ctx.currentTime;
+    for (let i = 0; i < 5; i++) {
+      const t = now + i * 0.055;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(140 + (i % 2) * 520, t);
+      gain.gain.setValueAtTime(0.085, t);
+      gain.gain.exponentialRampToValueAtTime(0.001, t + 0.05);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(t);
+      osc.stop(t + 0.052);
+    }
+  }
+
   public playAlertKlaxon(): void {
     const ctx = this.ensureContext();
     if (!ctx) return;
@@ -191,13 +267,11 @@ class TacticalSoundEngine {
     }
   }
 
-  // Fullscreen GREEN PASSED tactical chord
   public playPassedChord(): void {
     const ctx = this.ensureContext();
     if (!ctx) return;
 
     const now = ctx.currentTime;
-    // Futuristic Cmaj9 / Lydian tactical resolution
     const notes = [523.25, 659.25, 783.99, 1046.5, 1318.5];
     notes.forEach((freq, idx) => {
       const osc = ctx.createOscillator();

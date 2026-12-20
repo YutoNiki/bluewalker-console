@@ -1538,3 +1538,358 @@ body,
   from { transform: scale(1.02); opacity: 0.4; }
   to { transform: scale(1); opacity: 1; }
 }
+/* Append styles for 4 new GUI modules, 6 fullscreen overlays, HUD toasts, window pulse & screen glitch */
+
+.bw-top-btn-amber {
+  border-color: rgba(255, 176, 32, 0.5);
+  color: var(--bw-amber);
+}
+.bw-top-btn-amber:hover {
+  background: rgba(255, 176, 32, 0.2);
+  border-color: var(--bw-amber);
+  color: #ffffff;
+}
+
+/* Desktop Screen Glitch Shake */
+.bw-desktop.is-glitching {
+  animation: bwDesktopGlitch 0.42s cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+}
+
+@keyframes bwDesktopGlitch {
+  0% { transform: translate(0, 0); filter: hue-rotate(0deg); }
+  20% { transform: translate(-4px, 2px); filter: hue-rotate(25deg) contrast(1.2); }
+  40% { transform: translate(4px, -2px); }
+  60% { transform: translate(-3px, -1px); filter: hue-rotate(-20deg); }
+  80% { transform: translate(2px, 2px); }
+  100% { transform: translate(0, 0); filter: hue-rotate(0deg); }
+}
+
+/* Window Entrance & Command-Sync Pulse Shockwave */
+.bw-window {
+  animation: bwWinPopIn 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@keyframes bwWinPopIn {
+  from {
+    opacity: 0;
+    transform: scale(0.95) translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+.bw-win-pulse-ring {
+  position: absolute;
+  inset: -2px;
+  border: 2px solid var(--bw-cyan);
+  pointer-events: none;
+  z-index: 20;
+  animation: bwWinShockwave 0.75s ease-out forwards;
+}
+
+@keyframes bwWinShockwave {
+  0% {
+    opacity: 1;
+    box-shadow: 0 0 28px rgba(0, 240, 255, 0.75), inset 0 0 22px rgba(0, 240, 255, 0.4);
+  }
+  100% {
+    opacity: 0;
+    inset: -10px;
+    box-shadow: 0 0 0 rgba(0, 240, 255, 0);
+  }
+}
+
+/* Compact 11-item Dock Tuning */
+.bw-dockbar {
+  max-width: 98vw;
+  overflow-x: auto;
+}
+.bw-dock-item {
+  padding: 5px 8px;
+  gap: 6px;
+}
+
+/* HUD Cascading Tactical Toast Stack */
+.bw-hud-toast-stack {
+  position: fixed;
+  top: 56px;
+  right: 14px;
+  z-index: 1050;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  pointer-events: none;
+}
+
+.bw-hud-toast {
+  pointer-events: auto;
+  min-width: 240px;
+  max-width: 310px;
+  padding: 7px 11px;
+  background: rgba(5, 11, 20, 0.92);
+  backdrop-filter: blur(12px);
+  border: 1px solid rgba(0, 240, 255, 0.45);
+  border-left: 3px solid var(--bw-cyan);
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.75);
+  cursor: pointer;
+  animation: bwToastSlideIn 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.bw-toast-amber { border-color: rgba(255, 176, 32, 0.5); border-left-color: var(--bw-amber); }
+.bw-toast-crimson { border-color: rgba(255, 42, 75, 0.55); border-left-color: var(--bw-crimson); }
+.bw-toast-emerald { border-color: rgba(0, 255, 136, 0.5); border-left-color: var(--bw-emerald); }
+
+.bw-toast-tag {
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  color: var(--bw-cyan);
+}
+.bw-toast-amber .bw-toast-tag { color: var(--bw-amber); }
+.bw-toast-crimson .bw-toast-tag { color: var(--bw-crimson); }
+.bw-toast-emerald .bw-toast-tag { color: var(--bw-emerald); }
+
+.bw-toast-msg {
+  font-size: 10.5px;
+  color: #ffffff;
+  margin-top: 2px;
+}
+
+@keyframes bwToastSlideIn {
+  from {
+    opacity: 0;
+    transform: translateX(28px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+/* 7. SATELLITE & 10. TOPOLOGY MODULES */
+.bw-mod-satellite,
+.bw-mod-topology {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  background: rgba(4, 9, 16, 0.95);
+}
+
+/* 8. PACKETS / HEX STREAM MODULE */
+.bw-mod-packets {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  padding: 7px 9px;
+  gap: 6px;
+  background: rgba(3, 7, 13, 0.95);
+}
+
+.bw-packets-hdr-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.bw-hex-stream {
+  flex: 1;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 2px;
+  font-size: 10px;
+  border: 1px solid rgba(0, 240, 255, 0.16);
+  padding: 5px 7px;
+  background: rgba(2, 5, 10, 0.9);
+}
+
+.bw-hex-row {
+  display: grid;
+  grid-template-columns: 98px 1fr 122px;
+  gap: 8px;
+  color: #7ea3bc;
+  white-space: nowrap;
+}
+
+.bw-hex-row.is-injected {
+  color: #ffffff;
+  background: rgba(255, 42, 75, 0.18);
+  border-left: 2px solid var(--bw-crimson);
+  padding-left: 4px;
+}
+
+.bw-hex-addr { color: var(--bw-cyan); }
+.bw-hex-ascii { color: var(--bw-amber); text-align: right; }
+
+.bw-packets-footer {
+  display: flex;
+  justify-content: space-between;
+  font-size: 9.5px;
+  color: var(--bw-text-muted);
+}
+
+/* 9. VOICE SIGINT MODULE */
+.bw-mod-voice {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  padding: 7px 9px;
+  gap: 6px;
+  background: rgba(4, 9, 16, 0.95);
+}
+
+.bw-voice-header,
+.bw-voice-channels {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 10px;
+}
+
+.bw-voice-amber {
+  color: var(--bw-amber);
+}
+
+.bw-voice-wave-box {
+  height: 86px;
+  min-height: 76px;
+  border: 1px solid rgba(0, 240, 255, 0.2);
+}
+
+.bw-voice-transcript {
+  flex: 1;
+  overflow-y: auto;
+  border: 1px solid rgba(0, 240, 255, 0.15);
+  background: rgba(2, 6, 11, 0.9);
+  padding: 6px 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-size: 10.5px;
+}
+
+.bw-voice-lang { color: var(--bw-cyan); font-weight: 700; }
+.bw-voice-spk { color: var(--bw-amber); font-weight: 600; }
+.bw-voice-txt { color: #e2f5ff; }
+
+/* NEW FULLSCREEN OVERLAY THEMES (BREACH / SATELLITE_LOCK / TRACE_EVADED / EMP_JAM) */
+.bw-fs-overlay.is-breach {
+  background:
+    repeating-linear-gradient(
+      0deg,
+      rgba(255, 176, 32, 0.11) 0px,
+      rgba(255, 176, 32, 0.11) 2px,
+      rgba(10, 6, 0, 0.76) 2px,
+      rgba(10, 6, 0, 0.76) 6px
+    ),
+    radial-gradient(circle, rgba(255, 176, 32, 0.3) 0%, rgba(12, 8, 2, 0.9) 85%);
+  animation: bwAlertFlash 0.2s ease-in-out 2;
+}
+.bw-fs-overlay.is-breach .bw-fs-center-box {
+  color: var(--bw-amber);
+  box-shadow: 0 0 65px rgba(255, 176, 32, 0.5);
+}
+
+.bw-cascade-breach {
+  background: rgba(22, 14, 3, 0.95);
+  border-color: var(--bw-amber);
+  box-shadow: 0 12px 30px rgba(255, 176, 32, 0.32);
+}
+.bw-cascade-breach .bw-cascade-hdr {
+  background: var(--bw-amber);
+  color: #05080d;
+}
+.bw-cascade-breach .bw-cascade-body {
+  color: #ffe3a8;
+}
+
+.bw-fs-overlay.is-satellite_lock {
+  background: radial-gradient(circle, rgba(0, 240, 255, 0.24) 0%, rgba(2, 10, 20, 0.88) 85%);
+}
+.bw-fs-overlay.is-satellite_lock .bw-fs-center-box {
+  color: var(--bw-cyan);
+  box-shadow: 0 0 70px rgba(0, 240, 255, 0.5);
+}
+
+.bw-orbital-reticle-fx {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.bw-orb-ring {
+  position: absolute;
+  border: 1.5px dashed rgba(0, 240, 255, 0.55);
+  border-radius: 50%;
+  animation: bwOrbConverge 0.85s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+.bw-orb-ring-1 { width: 620px; height: 620px; }
+.bw-orb-ring-2 { width: 420px; height: 420px; border-style: solid; }
+.bw-orb-axis-h { position: absolute; left: 0; right: 0; height: 1px; background: rgba(0, 240, 255, 0.35); }
+.bw-orb-axis-v { position: absolute; top: 0; bottom: 0; width: 1px; background: rgba(0, 240, 255, 0.35); }
+
+@keyframes bwOrbConverge {
+  from { transform: scale(1.65) rotate(-35deg); opacity: 0.2; }
+  to { transform: scale(1) rotate(0deg); opacity: 1; }
+}
+
+.bw-fs-overlay.is-trace_evaded {
+  background: radial-gradient(circle, rgba(56, 189, 248, 0.28) 0%, rgba(6, 10, 24, 0.9) 85%);
+}
+.bw-fs-overlay.is-trace_evaded .bw-fs-center-box {
+  color: #38bdf8;
+  box-shadow: 0 0 65px rgba(56, 189, 248, 0.5);
+}
+.bw-cascade-trace_evaded {
+  background: rgba(4, 14, 26, 0.95);
+  border-color: #38bdf8;
+  box-shadow: 0 12px 28px rgba(56, 189, 248, 0.3);
+}
+.bw-cascade-trace_evaded .bw-cascade-hdr {
+  background: #0284c7;
+  color: #ffffff;
+}
+.bw-cascade-trace_evaded .bw-cascade-body {
+  color: #bae6fd;
+}
+
+.bw-fs-overlay.is-emp_jam {
+  background:
+    repeating-linear-gradient(
+      90deg,
+      rgba(255, 42, 75, 0.12) 0px,
+      rgba(255, 176, 32, 0.12) 4px,
+      rgba(8, 3, 12, 0.84) 4px,
+      rgba(8, 3, 12, 0.84) 10px
+    ),
+    radial-gradient(circle, rgba(255, 65, 108, 0.35) 0%, rgba(8, 4, 14, 0.9) 85%);
+}
+.bw-fs-overlay.is-emp_jam .bw-fs-center-box {
+  color: #ff5c77;
+  box-shadow: 0 0 70px rgba(255, 65, 108, 0.55);
+}
+
+.bw-emp-bars-fx {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.bw-emp-glitch-bar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 3px;
+  background: linear-gradient(90deg, transparent, rgba(255, 176, 32, 0.65), rgba(255, 42, 75, 0.8), transparent);
+  animation: bwEmpSweep 0.22s infinite alternate;
+}
+
+@keyframes bwEmpSweep {
+  from { transform: translateX(-40px) scaleY(1); opacity: 0.35; }
+  to { transform: translateX(40px) scaleY(2.2); opacity: 0.9; }
+}
