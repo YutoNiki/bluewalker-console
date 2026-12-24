@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   AlertTriangle,
   CheckCircle2,
@@ -38,27 +38,29 @@ const TRACE_POPUPS = [
 
 export const FullscreenOverlay: React.FC<FullscreenOverlayProps> = ({ overlay, onDismiss }) => {
   const [fading, setFading] = useState(false);
+  const onDismissRef = useRef(onDismiss);
+  onDismissRef.current = onDismiss;
+  const overlayId = overlay?.id ?? null;
 
+  // Keyed to the overlay id only: unrelated App re-renders (toasts, glitch, drags) must never
+  // restart these timers, otherwise the overlay outlives its 1.2-1.5s budget.
   useEffect(() => {
-    if (!overlay) {
-      setFading(false);
-      return;
-    }
     setFading(false);
+    if (overlayId === null) return;
 
     const fadeTimer = window.setTimeout(() => {
       setFading(true);
     }, 1150);
 
     const removeTimer = window.setTimeout(() => {
-      onDismiss();
+      onDismissRef.current();
     }, 1420);
 
     return () => {
       clearTimeout(fadeTimer);
       clearTimeout(removeTimer);
     };
-  }, [overlay, onDismiss]);
+  }, [overlayId]);
 
   if (!overlay) return null;
 

@@ -236,6 +236,8 @@ export const App: React.FC = () => {
     });
   }, []);
 
+  const dismissOverlay = useCallback(() => setOverlay(null), []);
+
   const handleTestOverlay = useCallback(
     (style: OverlayStyle) => {
       const presets: Record<OverlayStyle, Omit<OverlayPayload, 'id'>> = {
@@ -399,13 +401,16 @@ export const App: React.FC = () => {
         return;
       }
 
+      const hasModifier = e.metaKey || e.ctrlKey || e.altKey;
+
       if (overlay) {
-        e.preventDefault();
+        // Any key dismisses instantly; browser shortcuts (Cmd+R etc.) keep working
+        if (!hasModifier) e.preventDefault();
         setOverlay(null);
         return;
       }
 
-      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      if (hasModifier) return;
 
       const target = e.target as HTMLElement | null;
       if (
@@ -417,7 +422,22 @@ export const App: React.FC = () => {
         return;
       }
 
-      if (isExecuting) return;
+      // IME / dead keys report key="Process" or "Dead": still exactly one character per press
+      const isCharKey =
+        e.key.length === 1 ||
+        ((e.key === 'Process' || e.key === 'Dead' || e.key === 'Unidentified') &&
+          /^(Key|Digit|Numpad|Intl|Space|Minus|Equal|Bracket|Backslash|Semicolon|Quote|Backquote|Comma|Period|Slash)/.test(
+            e.code
+          ));
+
+      if (isExecuting) {
+        // Swallow terminal keys so Enter / Space cannot re-trigger whichever button was clicked last
+        if (isCharKey || e.key === 'Enter' || e.key === 'Backspace') {
+          e.preventDefault();
+          e.stopPropagation();
+        }
+        return;
+      }
 
       setWindows((prev) => {
         if (!prev.terminal.isOpen || prev.terminal.isMinimized) {
@@ -452,7 +472,7 @@ export const App: React.FC = () => {
       }
 
       // STRICT 1 KEY = 1 CHARACTER PROGRESSION
-      if (e.key.length === 1) {
+      if (isCharKey) {
         e.preventDefault();
         e.stopPropagation();
         soundEngine.playKeystroke();
@@ -702,7 +722,7 @@ export const App: React.FC = () => {
         canDismiss={hasLaunchedOnce}
       />
 
-      <FullscreenOverlay overlay={overlay} onDismiss={() => setOverlay(null)} />
+      <FullscreenOverlay overlay={overlay} onDismiss={dismissOverlay} />
     </div>
   );
 };

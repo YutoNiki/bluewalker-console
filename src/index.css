@@ -94,6 +94,9 @@ body,
   position: absolute;
   inset: 0;
   pointer-events: none;
+  /* Own stacking context: click-to-front z-indexes grow without bound and must stay below the bars */
+  z-index: 1;
+  isolation: isolate;
 }
 
 /* ==================== TOP BAR ==================== */

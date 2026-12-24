@@ -72,6 +72,7 @@ export const TopBar: React.FC<TopBarProps> = ({
           <FolderKanban size={13} className="bw-txt-cyan" />
           <select
             aria-label="Active Mission Scenario"
+            name="active-mission"
             data-testid="topbar-scenario-select"
             className="bw-scenario-select"
             value={activeScenario.id}

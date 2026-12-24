@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { soundEngine } from '../../audio/soundEngine';
 import { ModuleSimulationState } from '../../types/console';
 
@@ -53,11 +53,13 @@ export const PacketsModule: React.FC<PacketsModuleProps> = ({ state, onTriggerIn
     Array.from({ length: 12 }, (_, i) => makeHexRow(i, i % 4 === 0))
   );
 
+  // Monotonic across interval restarts so React keys never collide
+  const seqRef = useRef<number>(20);
+
   useEffect(() => {
-    let seq = 20;
     const interval = window.setInterval(
       () => {
-        seq++;
+        const seq = ++seqRef.current;
         const injectChance = state.exploitActive ? Math.random() > 0.32 : Math.random() > 0.85;
         setRows((prev) => [...prev.slice(-13), makeHexRow(seq, injectChance)]);
       },
