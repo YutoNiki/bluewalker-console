@@ -1,0 +1,164 @@
+<!doctype html>
+<!--
+  Source of public/og-image.jpg, the picture shown when a link to the site is shared.
+  Drawn with the app's own globe. How to export it again: README.md, "リンクのプレビューとアイコン".
+-->
+<html lang="ja">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Link preview picture</title>
+    <link
+      href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=Rajdhani:wght@700&display=block"
+      rel="stylesheet"
+    />
+    <style>
+      /* 600 x 315 at 2x = 1200 x 630 pixels, so everything still reads in a small preview */
+      * { box-sizing: border-box; margin: 0; padding: 0; }
+      body { background: #03060b; overflow: hidden; }
+      .card {
+        position: relative;
+        width: 600px;
+        height: 315px;
+        overflow: hidden;
+        color: #dcf4ff;
+        font-family: 'JetBrains Mono', monospace;
+        text-align: center;
+        background: radial-gradient(circle at 50% 42%, rgba(0, 120, 185, 0.16), rgba(3, 6, 11, 0.98) 72%), #03060b;
+      }
+      .grid {
+        position: absolute;
+        inset: 0;
+        background-image:
+          linear-gradient(rgba(0, 240, 255, 0.05) 1px, transparent 1px),
+          linear-gradient(90deg, rgba(0, 240, 255, 0.05) 1px, transparent 1px);
+        background-size: 40px 40px;
+        background-position: 20px 17px;
+      }
+      .globe { position: absolute; left: 0; width: 600px; }
+      .globe canvas { position: absolute; inset: 0; }
+      .copy { position: absolute; inset: 39px 0 auto; }
+      h1 {
+        font: 700 94px/0.8 'Rajdhani', sans-serif;
+        letter-spacing: 0.035em;
+        margin-right: -0.035em;
+        color: #f2fbff;
+        text-shadow: 0 0 26px rgba(0, 240, 255, 0.45);
+      }
+      .sub { margin-top: 12px; font-size: 12.5px; font-weight: 500; letter-spacing: 0.235em; color: #00f0ff; }
+      .line { margin-top: 15px; font: 600 17px/1 'Hiragino Sans', 'Noto Sans JP', sans-serif; letter-spacing: 0.06em; }
+      .cursor {
+        display: inline-block;
+        width: 9px;
+        height: 18px;
+        margin-left: 5px;
+        vertical-align: -3px;
+        background: #00f0ff;
+        box-shadow: 0 0 10px rgba(0, 240, 255, 0.8);
+      }
+      .corner { position: absolute; width: 26px; height: 26px; border: 0 solid #00f0ff; }
+      .tl { left: 13px; top: 13px; border-width: 2px 0 0 2px; }
+      .tr { right: 13px; top: 13px; border-width: 2px 2px 0 0; }
+      .bl { left: 13px; bottom: 13px; border-width: 0 0 2px 2px; }
+      .br { right: 13px; bottom: 13px; border-width: 0 2px 2px 0; }
+      .place {
+        position: absolute;
+        padding: 2px 6px 2px 7px;
+        font-size: 9.5px;
+        font-weight: 700;
+        line-height: 12px;
+        white-space: nowrap;
+        color: var(--c);
+        background: rgba(3, 9, 16, 0.82);
+        border-left: 2px solid var(--c);
+      }
+      .place::before {
+        content: '';
+        position: absolute;
+        right: calc(100% + 2px);
+        top: 50%;
+        width: 13px;
+        height: 1px;
+        background: var(--c);
+        transform-origin: 100% 0;
+        transform: rotate(-32deg);
+        opacity: 0.8;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="card">
+      <div class="grid"></div>
+      <div class="globe"></div>
+      <div class="copy">
+        <h1>BLUEWALKER</h1>
+        <p class="sub">TACTICAL CYBER OPERATIONS CONSOLE</p>
+        <p class="line">キーを打つだけで、作戦が進む<span class="cursor"></span></p>
+      </div>
+      <b class="corner tl"></b><b class="corner tr"></b><b class="corner bl"></b><b class="corner br"></b>
+    </div>
+
+    <script type="module">
+      import * as THREE from 'three';
+      import { createGlobeScene } from '/src/fx/globeScene.ts';
+      import { GLOBE_FOV, GlobeView } from '/src/fx/globeView.ts';
+      import { GEO_NODES, geoToVec } from '/src/data/globeRoutes.ts';
+
+      const RAD = Math.PI / 180;
+      const LOOK_AT = { lat: -14, lon: 102 };
+      const PLANET = { cx: 300, cy: 558, radius: 350 };
+      const HOPS = [
+        { from: 'tokyo', to: 'ulaanbaatar', color: '#00f0ff' },
+        { from: 'ulaanbaatar', to: 'almaty', color: '#ffb020' },
+        { from: 'almaty', to: 'baku', color: '#00ff88' },
+      ];
+
+      // The day side follows the clock: hold it at one moment, so every export looks the same
+      const RealDate = Date;
+      const moment = RealDate.UTC(2026, 11, 24, 1, 12);
+      globalThis.Date = class extends RealDate {
+        constructor(...args) {
+          super(...(args.length ? args : [moment]));
+        }
+      };
+
+      // City lights sit on the horizon here: draw them whole instead of half sunk into the ground
+      THREE.Object3D.prototype.onBeforeRender = (_renderer, _scene, _camera, geometry, material) => {
+        if (!geometry?.attributes?.aActive) return;
+        material.depthTest = false;
+        material.uniforms.uSize.value = 52;
+      };
+
+      // A canvas far taller than the card works like a long lens: the horizon spans half the planet
+      const card = document.querySelector('.card');
+      const box = document.querySelector('.globe');
+      const height = 1000;
+      const top = (card.offsetHeight - height) / 2;
+      box.style.cssText = `top: ${top}px; height: ${height}px`;
+      const focal = height / 2 / Math.tan((GLOBE_FOV / 2) * RAD);
+      const view = Object.assign(new GlobeView([{ ...LOOK_AT, zoom: 1 }]), {
+        w: card.offsetWidth,
+        h: height,
+        focal,
+        cx: PLANET.cx,
+        cy: PLANET.cy - top,
+        radius: PLANET.radius,
+        dist: 1 / Math.sin(Math.atan(PLANET.radius / focal)),
+        yaw: -Math.PI / 2 - LOOK_AT.lon * RAD,
+        pitch: LOOK_AT.lat * RAD,
+      });
+      const scene = createGlobeScene(box);
+      scene.setRoutes(HOPS);
+      for (let t = 0; t <= 5200; t += 40) scene.render(view, t, 40, false);
+
+      ['tokyo', 'ulaanbaatar', 'almaty', 'baku'].forEach((id) => {
+        const { label, color, lat, lon } = GEO_NODES[id];
+        const p = view.project(geoToVec({ lat, lon }, 1.008));
+        const tag = Object.assign(document.createElement('span'), { className: 'place', textContent: label });
+        tag.style.cssText = `--c: ${color}; left: ${p.x + 21}px; top: ${p.y + top - 21}px`;
+        card.append(tag);
+      });
+      await document.fonts.ready;
+      document.title = 'Link preview picture (ready)';
+    </script>
+  </body>
+</html>
