@@ -1337,6 +1337,25 @@ body,
   white-space: nowrap;
 }
 
+/* Control strip on top of a module. Groups never overlap: the status text gives way first */
+.bw-mod-toolbar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+  padding: 5px 8px;
+  background: rgba(4, 10, 18, 0.92);
+  border-bottom: 1px solid rgba(0, 240, 255, 0.16);
+}
+
+.bw-btn-group {
+  flex: none;
+  display: flex;
+  gap: 4px;
+}
+
 .bw-hud-tag {
   min-width: 0;
   overflow: hidden;
@@ -1457,20 +1476,6 @@ body,
   height: 100%;
 }
 
-.bw-cctv-toolbar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 5px 8px;
-  background: rgba(4, 10, 18, 0.92);
-  border-bottom: 1px solid rgba(0, 240, 255, 0.16);
-}
-
-.bw-cctv-tabs {
-  display: flex;
-  gap: 4px;
-}
-
 .bw-cctv-canvas-wrap {
   flex: 1;
   min-height: 0;
@@ -1487,8 +1492,14 @@ body,
 
 .bw-bio-viewport {
   position: relative;
+  min-width: 0;
   min-height: 0;
   border-right: 1px solid rgba(0, 240, 255, 0.18);
+}
+
+.bw-bio-viewport canvas {
+  cursor: ew-resize;
+  touch-action: none;
 }
 
 .bw-bio-badge-overlay {
@@ -1500,14 +1511,27 @@ body,
   padding: 3px 8px;
   font-size: 10px;
   color: var(--bw-cyan);
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.bw-bio-badge-overlay.is-matched {
+  border-color: rgba(0, 255, 136, 0.5);
+  color: var(--bw-emerald);
 }
 
 .bw-bio-sidebar {
   display: flex;
   flex-direction: column;
-  justify-content: space-between;
+  min-height: 0;
   padding: 10px;
-  gap: 10px;
+  gap: clamp(8px, 4cqh, 20px);
+  overflow: hidden;
+}
+
+.bw-bio-strips {
+  width: 100%;
+  height: 26px;
 }
 
 .bw-bio-section {
@@ -1560,6 +1584,7 @@ body,
 }
 
 .bw-bio-controls {
+  margin-top: auto;
   display: flex;
   flex-direction: column;
   gap: 6px;
@@ -2546,7 +2571,10 @@ body,
     display: none;
   }
   .bw-mod-biometrics {
-    grid-template-columns: 1fr 168px;
+    grid-template-columns: 1fr 156px;
+  }
+  .bw-bio-score {
+    font-size: 26px;
   }
   .bw-tele-bottom {
     grid-template-columns: 1fr;
@@ -2562,6 +2590,12 @@ body,
   }
 }
 
+@container body (max-width: 400px) {
+  .bw-wide-only {
+    display: none;
+  }
+}
+
 @container body (max-width: 360px) {
   .bw-globe-hud-tl .bw-globe-route-row,
   .bw-packets-footer {
@@ -2570,6 +2604,31 @@ body,
   .bw-mini-btn {
     padding: 3px 5px;
     font-size: 9px;
+  }
+}
+
+/* The face dossier drops its details one by one */
+@container body (max-height: 330px) {
+  .bw-bio-embedding {
+    display: none;
+  }
+}
+
+@container body (max-height: 270px) {
+  .bw-bio-metrics-grid,
+  .bw-bio-controls .bw-action-btn {
+    display: none;
+  }
+}
+
+@container body (max-width: 380px) and (min-height: 400px) {
+  .bw-mod-biometrics {
+    grid-template-columns: 1fr;
+    grid-template-rows: 1fr auto;
+  }
+  .bw-bio-viewport {
+    border-right: 0;
+    border-bottom: 1px solid rgba(0, 240, 255, 0.18);
   }
 }
 
@@ -2584,7 +2643,7 @@ body,
 
 /* Thumbnails: only the picture survives */
 @container body (max-width: 240px) or (max-height: 150px) {
-  .bw-cctv-toolbar,
+  .bw-mod-toolbar,
   .bw-radar-header,
   .bw-globe-hud-tl,
   .bw-globe-hud-br,

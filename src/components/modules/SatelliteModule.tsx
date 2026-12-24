@@ -183,8 +183,8 @@ export const SatelliteModule: React.FC<SatelliteModuleProps> = ({
 
   return (
     <div className="bw-mod-satellite">
-      <div className="bw-cctv-toolbar">
-        <div className="bw-cctv-tabs">
+      <div className="bw-mod-toolbar">
+        <div className="bw-btn-group">
           {(['SAR_SYNTHETIC', 'OPTICAL_KH11', 'THERMAL_IR'] as const).map((m) => (
             <button
               key={m}
@@ -199,7 +199,7 @@ export const SatelliteModule: React.FC<SatelliteModuleProps> = ({
             </button>
           ))}
         </div>
-        <div className="bw-cctv-tabs">
+        <div className="bw-btn-group">
           {[1.2, 2.4, 3.8].map((z) => (
             <button
               key={z}

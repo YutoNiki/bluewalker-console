@@ -13,10 +13,9 @@ export const createInitialSimState = (scenarioId: Scenario['id']): ModuleSimulat
   },
   biometrics: {
     passLevel: 0,
-    isScanning: false,
     subjectName: scenarioId === 'baku' ? 'NOGI YUSUKE [BEPPAN // OP-04]' : 'HVT SUBJECT #419',
     subjectCode: scenarioId === 'baku' ? 'BPN-JP-7741-ALPHA' : 'BIO-TRACK-0419',
-    matchScore: 18.4,
+    matchScore: scenarioId === 'baku' ? 99.4 : 97.8,
   },
   radar: {
     mode: 'SCANNING',
@@ -1002,7 +1001,7 @@ export const SCENARIOS: Scenario[] = [
           mutateState: (prev) => ({
             ...prev,
             cctv: { ...prev.cctv, selectedChannel: null },
-            biometrics: { ...prev.biometrics, passLevel: 1, matchScore: 51.2 },
+            biometrics: { ...prev.biometrics, passLevel: 1 },
           }),
         },
       },
@@ -1022,7 +1021,7 @@ export const SCENARIOS: Scenario[] = [
           hudToasts: [{ tag: 'ESRGAN+DLIB', message: '384x384px // 68 LANDMARKS ALIGNED', accent: 'amber' }],
           mutateState: (prev) => ({
             ...prev,
-            biometrics: { ...prev.biometrics, passLevel: 2, matchScore: 84.7 },
+            biometrics: { ...prev.biometrics, passLevel: 2 },
           }),
         },
       },
@@ -1317,7 +1316,13 @@ const ENDLESS_TEMPLATES: Array<(cycleNum: number) => ScenarioCommand> = [
       mutateState: (prev) => ({
         ...prev,
         cctv: { ...prev.cctv, loopInjected: !prev.cctv.loopInjected, alertChannel: n % 4 },
-        biometrics: { ...prev.biometrics, passLevel: 3, matchScore: 99.4 },
+        // Every batch brings a new face
+        biometrics: {
+          passLevel: 3,
+          matchScore: 97.2 + ((n * 7) % 25) / 10,
+          subjectName: `HVT SUBJECT #${400 + n}`,
+          subjectCode: `BIO-OPS-0${400 + n}`,
+        },
         voice: { ...prev.voice, interceptActive: true },
       }),
     },

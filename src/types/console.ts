@@ -71,9 +71,9 @@ export interface ModuleSimulationState {
   };
   biometrics: {
     passLevel: 0 | 1 | 2 | 3;
-    isScanning: boolean;
     subjectName: string;
     subjectCode: string;
+    /** Similarity (%) the subject reaches on the last pass */
     matchScore: number;
   };
   radar: {
