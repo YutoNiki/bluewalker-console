@@ -21,12 +21,13 @@ export interface ArrangeOptions {
 }
 
 const TOPBAR_H = 46;
+const KILLCHAIN_H = 34;
 const MARGIN = 10;
 const GAP = 8;
 const DOCK_RESERVE = 66;
 
 /** Top edge of the desktop area. Title bars can never be dragged above this line. */
-export const WORKSPACE_TOP = TOPBAR_H;
+export const WORKSPACE_TOP = TOPBAR_H + KILLCHAIN_H;
 
 interface TilePreference {
   minW: number;

@@ -143,9 +143,16 @@ export interface CommandEffect {
   mutateState?: (prev: ModuleSimulationState) => ModuleSimulationState;
 }
 
+/** MITRE ATT&CK mapping (T1xxx = Enterprise, T0xxx = ICS matrix) */
+export interface KillChainTag {
+  tactic: string;
+  technique: string;
+}
+
 export interface ScenarioCommand {
   id: string;
   stepLabel: string;
+  killChain: KillChainTag;
   prompt: string;
   command: string;
   stdout: Array<{

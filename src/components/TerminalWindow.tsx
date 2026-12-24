@@ -5,6 +5,7 @@ import { Scenario } from '../types/console';
 export interface TerminalHistoryEntry {
   id: string;
   kind: 'banner' | 'command' | 'stdout' | 'system';
+  commandId?: string;
   prompt?: string;
   text: string;
   level?: 'info' | 'ok' | 'warn' | 'err' | 'dim' | 'highlight';
@@ -59,7 +60,11 @@ const HistoryLines: React.FC<{ history: TerminalHistoryEntry[] }> = memo(functio
       {history.map((item) => {
         if (item.kind === 'command') {
           return (
-            <div key={item.id} className="bw-term-line bw-term-cmd-executed">
+            <div
+              key={item.id}
+              className="bw-term-line bw-term-cmd-executed"
+              data-command-id={item.commandId}
+            >
               <span className="bw-term-prompt">{item.prompt}</span>{' '}
               <span className="bw-term-cmd-text">{highlightShell(item.text)}</span>
             </div>

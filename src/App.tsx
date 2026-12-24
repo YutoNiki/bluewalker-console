@@ -13,10 +13,12 @@ import {
   TerminalSquare,
 } from 'lucide-react';
 import { soundEngine } from './audio/soundEngine';
+import { DataLinkLayer } from './components/DataLinkLayer';
 import { DockBar } from './components/DockBar';
 import { FloatingWindow } from './components/FloatingWindow';
 import { FullscreenOverlay } from './components/FullscreenOverlay';
 import { HudToastStack } from './components/HudToastStack';
+import { KillChainBar } from './components/KillChainBar';
 import { MissionLauncher } from './components/MissionLauncher';
 import { TerminalHistoryEntry, TerminalWindow } from './components/TerminalWindow';
 import { TopBar } from './components/TopBar';
@@ -35,7 +37,8 @@ import {
   getScenarioCommandAtStep,
   SCENARIOS,
 } from './data/scenarios';
-import { WORKSPACE_TOP } from './layout/layoutEngine';
+import { dataLink } from './fx/dataLink';
+import { isVisible, WORKSPACE_TOP } from './layout/layoutEngine';
 import { LAYOUT_MODES, useWindowManager } from './layout/useWindowManager';
 import {
   HudNotification,
@@ -44,6 +47,7 @@ import {
   OverlayPayload,
   OverlayStyle,
   Scenario,
+  ScenarioCommand,
   WindowId,
 } from './types/console';
 
@@ -65,6 +69,10 @@ const WINDOW_ORDER = Object.keys(WINDOW_ICONS) as WindowId[];
 
 /** Endless LIVE-OPS must not grow the DOM forever */
 const MAX_HISTORY = 360;
+
+const LINE_INTERVAL_MS = 50;
+/** Shorter than this and the data stream to the popups reads as a flicker */
+const MIN_STREAM_MS = 360;
 
 const LAYOUT_KEYS = ['Digit1', 'Digit2', 'Digit3', 'Digit4'];
 
@@ -117,6 +125,7 @@ export const App: React.FC = () => {
   const { desk, actions: wm } = useWindowManager(SCENARIOS[0].initialWindows);
 
   const [stepIndex, setStepIndex] = useState<number>(0);
+  const [missionStart, setMissionStart] = useState<number>(() => Date.now());
   const [typedCount, setTypedCount] = useState<number>(0);
   const [isExecuting, setIsExecuting] = useState<boolean>(false);
   const [history, setHistory] = useState<TerminalHistoryEntry[]>(() =>
@@ -180,6 +189,8 @@ export const App: React.FC = () => {
       clearPendingTimers();
       const target = SCENARIOS.find((s) => s.id === id) || SCENARIOS[0];
       setScenarioId(target.id);
+      dataLink.clear();
+      setMissionStart(Date.now());
       setStepIndex(0);
       setTypedCount(0);
       setIsExecuting(false);
@@ -275,10 +286,36 @@ export const App: React.FC = () => {
     [triggerOverlay]
   );
 
+  /** Streams the executed command from the prompt to every window it is about to open or update */
+  const launchDataLinks = useCallback(
+    (cmd: ScenarioCommand, travelMs: number) => {
+      const cursor = document.querySelector('.bw-term-cursor')?.getBoundingClientRect();
+      if (!cursor) return;
+      const toOpen = cmd.effect.openWindows ?? [];
+      const linked = new Set([...toOpen, ...(cmd.effect.pulseWindows ?? [])]);
+      const current = wm.peek();
+      const planned = wm.planPopups(toOpen);
+      dataLink.launch(
+        { x: cursor.left + cursor.width / 2, y: cursor.top + cursor.height / 2 },
+        [...linked]
+          .filter((id) => id !== 'terminal' && isVisible(planned[id]))
+          .map((id) => {
+            const { x, y, width, height, accent, title } = planned[id];
+            return { rect: { x, y, width, height }, accent, title, isNew: !isVisible(current[id]) };
+          }),
+        cmd.command,
+        travelMs
+      );
+    },
+    [wm]
+  );
+
   const executeCurrentCommand = useCallback(() => {
     if (isExecuting) return;
 
     const cmd = getScenarioCommandAtStep(activeScenario, stepIndex);
+    const totalStreamTime = Math.max(MIN_STREAM_MS, cmd.stdout.length * LINE_INTERVAL_MS + 80);
+    launchDataLinks(cmd, totalStreamTime);
     setIsExecuting(true);
     setTypedCount(cmd.command.length);
     soundEngine.playCommandExec();
@@ -286,11 +323,11 @@ export const App: React.FC = () => {
     appendHistory({
       id: `cmd-${cmd.id}-${Date.now()}`,
       kind: 'command',
+      commandId: cmd.id,
       prompt: cmd.prompt,
       text: cmd.command,
     });
 
-    const baseDelay = 50;
     cmd.stdout.forEach((line, idx) => {
       schedule(() => {
         soundEngine.playLogTick(line.level === 'err' || line.level === 'warn');
@@ -300,10 +337,8 @@ export const App: React.FC = () => {
           text: line.text,
           level: line.level || 'info',
         });
-      }, line.delayMs ?? (idx + 1) * baseDelay);
+      }, line.delayMs ?? (idx + 1) * LINE_INTERVAL_MS);
     });
-
-    const totalStreamTime = cmd.stdout.length * baseDelay + 80;
 
     schedule(() => {
       if (cmd.effect.mutateState) {
@@ -343,7 +378,17 @@ export const App: React.FC = () => {
       setTypedCount(0);
       setIsExecuting(false);
     }, totalStreamTime);
-  }, [activeScenario, appendHistory, isExecuting, pushHudToasts, schedule, stepIndex, triggerOverlay, wm]);
+  }, [
+    activeScenario,
+    appendHistory,
+    isExecuting,
+    launchDataLinks,
+    pushHudToasts,
+    schedule,
+    stepIndex,
+    triggerOverlay,
+    wm,
+  ]);
 
   const handleSelectLayout = useCallback(
     (mode: LayoutMode) => {
@@ -548,6 +593,51 @@ export const App: React.FC = () => {
     topology: useMemo(() => <TopologyModule state={simState.topology} />, [simState.topology]),
   };
 
+  const jumpToCommand = useCallback(
+    (commandId: string) => {
+      wm.revealTerminal();
+      const line = document.querySelector(`[data-command-id="${commandId}"]`);
+      if (!line) return;
+      line.scrollIntoView({ block: 'start', behavior: 'smooth' });
+      line.animate(
+        [{ backgroundColor: 'rgba(0, 240, 255, 0.35)' }, { backgroundColor: 'rgba(0, 240, 255, 0)' }],
+        { duration: 1300, easing: 'ease-out' }
+      );
+    },
+    [wm]
+  );
+
+  /** Zoom frames between a window and its dock button, in whichever direction it is travelling */
+  const zoomToDock = useCallback(
+    (id: WindowId, direction: 'in' | 'out') => {
+      const dock = document.querySelector(`[data-testid="dock-btn-${id}"]`)?.getBoundingClientRect();
+      if (!dock) return;
+      const { x, y, width, height, accent } = wm.peek()[id];
+      const win = { x, y, width, height };
+      const button = { x: dock.left, y: dock.top, width: dock.width, height: dock.height };
+      if (direction === 'in') dataLink.zoom(win, button, accent);
+      else dataLink.zoom(button, win, accent);
+    },
+    [wm]
+  );
+
+  const handleMinimize = useCallback(
+    (id: WindowId) => {
+      zoomToDock(id, 'in');
+      wm.minimize(id);
+    },
+    [wm, zoomToDock]
+  );
+
+  const handleSummon = useCallback(
+    (id: WindowId) => {
+      const wasHidden = !isVisible(wm.peek()[id]);
+      wm.summon(id);
+      if (wasHidden) zoomToDock(id, 'out');
+    },
+    [wm, zoomToDock]
+  );
+
   const phaseBadge =
     stepIndex < activeScenario.commands.length
       ? `PHASE ${stepIndex + 1}/${activeScenario.commands.length}`
@@ -586,6 +676,15 @@ export const App: React.FC = () => {
         onToggleMute={handleToggleMute}
       />
 
+      <KillChainBar
+        scenario={activeScenario}
+        stepIndex={stepIndex}
+        typedCount={typedCount}
+        isExecuting={isExecuting}
+        startedAt={missionStart}
+        onJumpToCommand={jumpToCommand}
+      />
+
       {/* Non-blocking cascading HUD Tactical Notifications */}
       <HudToastStack toasts={hudToasts} onDismissToast={dismissToast} />
 
@@ -600,7 +699,7 @@ export const App: React.FC = () => {
             autoLayout={desk.mode !== 'free'}
             onFocus={wm.focus}
             onClose={wm.close}
-            onMinimize={wm.minimize}
+            onMinimize={handleMinimize}
             onMove={wm.move}
             onResize={wm.resize}
             onToggleStage={wm.toggleStage}
@@ -611,10 +710,12 @@ export const App: React.FC = () => {
         ))}
       </main>
 
+      <DataLinkLayer />
+
       <DockBar
         windows={desk.windows}
         focusedWindowId={desk.focusedId}
-        onSummonWindow={wm.summon}
+        onSummonWindow={handleSummon}
       />
 
       <MissionLauncher

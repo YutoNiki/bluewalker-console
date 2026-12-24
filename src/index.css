@@ -413,6 +413,244 @@ body,
   }
 }
 
+/* ==================== KILL-CHAIN BAR ==================== */
+.bw-killchain {
+  position: fixed;
+  top: 46px;
+  left: 0;
+  right: 0;
+  height: 34px;
+  z-index: 890;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0 14px;
+  white-space: nowrap;
+  font-size: 10px;
+  color: var(--bw-text-muted);
+  background: linear-gradient(180deg, rgba(4, 9, 16, 0.86), rgba(4, 9, 16, 0.7));
+  backdrop-filter: blur(12px);
+  border-bottom: 1px solid rgba(0, 240, 255, 0.12);
+}
+
+.bw-kc-title {
+  width: 68px;
+  color: var(--bw-cyan);
+  font-weight: 600;
+  letter-spacing: 0.08em;
+}
+
+.bw-kc-track {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  height: 22px;
+  list-style: none;
+  container: track / inline-size;
+}
+
+.bw-kc-track.is-conveyor {
+  animation: bwConveyor 0.42s var(--bw-ease-out);
+}
+
+@keyframes bwConveyor {
+  from { transform: translateX(7%); }
+}
+
+/* Chevrons interlock: each one overlaps the notch of the next */
+.bw-kc-step {
+  --kc: var(--bw-cyan-rgb);
+  position: relative;
+  flex: 1 1 0;
+  min-width: 0;
+  margin-right: -5px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  overflow: hidden;
+  clip-path: polygon(0 0, calc(100% - 9px) 0, 100% 50%, calc(100% - 9px) 100%, 0 100%, 9px 50%);
+  background: rgba(17, 32, 50, 0.72);
+  letter-spacing: 0.04em;
+  transition: flex-grow 0.4s var(--bw-ease-out), background 0.3s ease;
+}
+
+.bw-kc-step.is-amber { --kc: var(--bw-amber-rgb); }
+.bw-kc-step.is-crimson { --kc: var(--bw-crimson-rgb); }
+.bw-kc-step.is-emerald { --kc: var(--bw-emerald-rgb); }
+.bw-kc-step.is-sky { --kc: 56, 189, 248; }
+.bw-kc-step.is-magenta { --kc: 255, 92, 160; }
+
+.bw-kc-step.is-ahead {
+  color: rgba(117, 151, 173, 0.55);
+}
+
+.bw-kc-step.is-done {
+  background: linear-gradient(90deg, rgba(var(--kc), 0.14), rgba(var(--kc), 0.34));
+}
+
+.bw-kc-step.is-done button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 100%;
+  height: 100%;
+  padding: 0 14px;
+  overflow: hidden;
+  background: none;
+  border: 0;
+  color: rgb(var(--kc));
+  font: inherit;
+  letter-spacing: inherit;
+  cursor: pointer;
+}
+
+.bw-kc-step.is-done:hover {
+  background: rgba(var(--kc), 0.5);
+}
+
+.bw-kc-step.is-done:hover button {
+  color: #ffffff;
+}
+
+.bw-kc-step.is-latest::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: rgb(var(--kc));
+  opacity: 0;
+  pointer-events: none;
+  animation: bwKcLanded 0.7s ease-out;
+}
+
+@keyframes bwKcLanded {
+  from { opacity: 0.95; }
+}
+
+.bw-kc-step.is-current {
+  flex-grow: 1.7;
+  background: rgba(0, 240, 255, 0.12);
+  color: #ffffff;
+  font-weight: 600;
+}
+
+.bw-kc-fill {
+  position: absolute;
+  inset: 0;
+  transform-origin: 0 50%;
+  background: linear-gradient(90deg, rgba(0, 240, 255, 0.18), rgba(0, 240, 255, 0.55));
+  transition: transform 0.09s linear;
+}
+
+.bw-killchain.is-executing .bw-kc-fill {
+  background: repeating-linear-gradient(115deg, rgba(255, 176, 32, 0.65) 0 7px, rgba(255, 176, 32, 0.28) 7px 14px);
+  background-size: 200% 100%;
+  animation: bwKcRun 0.5s linear infinite;
+}
+
+@keyframes bwKcRun {
+  to { background-position: -31px 0; }
+}
+
+.bw-kc-num,
+.bw-kc-tactic,
+.bw-kc-tech {
+  position: relative;
+}
+
+.bw-kc-num {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.bw-kc-tactic {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.bw-kc-tech {
+  font-size: 8.5px;
+  opacity: 0.65;
+}
+
+@container track (max-width: 1240px) {
+  .bw-kc-tech {
+    display: none;
+  }
+}
+
+@container track (max-width: 760px) {
+  .bw-kc-step.is-done .bw-kc-tactic {
+    display: none;
+  }
+}
+
+.bw-kc-trace {
+  --kc: var(--bw-emerald-rgb);
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-left: 5px;
+}
+
+.bw-kc-trace.is-warm { --kc: var(--bw-amber-rgb); }
+.bw-kc-trace.is-hot { --kc: var(--bw-crimson-rgb); }
+
+.bw-kc-trace-bar {
+  width: 84px;
+  height: 8px;
+  overflow: hidden;
+  border: 1px solid rgba(var(--kc), 0.45);
+  background: rgba(var(--kc), 0.08);
+}
+
+.bw-kc-trace-bar > span {
+  display: block;
+  height: 100%;
+  transform-origin: 0 50%;
+  background: repeating-linear-gradient(90deg, rgb(var(--kc)) 0 4px, transparent 4px 6px);
+  transition: transform 0.7s var(--bw-ease-out);
+}
+
+.bw-kc-trace strong {
+  min-width: 26px;
+  text-align: right;
+  color: rgb(var(--kc));
+  font-variant-numeric: tabular-nums;
+}
+
+.bw-kc-trace.is-hot strong,
+.bw-kc-trace.is-hot .bw-kc-trace-bar {
+  animation: bwPulse 0.7s ease-in-out infinite;
+}
+
+.bw-kc-clock {
+  min-width: 78px;
+  text-align: right;
+  color: var(--bw-text-main);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 1100px) {
+  .bw-kc-title,
+  .bw-kc-trace > span:first-child,
+  .bw-kc-trace-bar {
+    display: none;
+  }
+}
+
+/* ==================== DATA LINK ==================== */
+.bw-datalink-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 5;
+  width: 100vw;
+  height: 100vh;
+  pointer-events: none;
+}
+
 /* ==================== FLOATING WINDOWS ==================== */
 .bw-window {
   position: absolute;
@@ -829,6 +1067,14 @@ body,
 .bw-term-cmd-executed {
   margin-top: 8px;
   margin-bottom: 2px;
+  background: linear-gradient(90deg, transparent, rgba(0, 240, 255, 0.5), transparent) no-repeat -70% 0 / 40% 100%;
+  animation: bwCmdFire 0.42s ease-in;
+}
+
+/* The executed line discharges to the right, where the data streams pick up */
+@keyframes bwCmdFire {
+  from { background-position: -70% 0; }
+  to { background-position: 190% 0; }
 }
 
 .bw-term-prompt {
@@ -2332,6 +2578,8 @@ body,
   .bw-term-stdout,
   .bw-hud-toast,
   .bw-win-pulse-ring,
+  .bw-term-cmd-executed,
+  .bw-kc-track.is-conveyor,
   .bw-desktop.is-glitching {
     animation: none;
   }
