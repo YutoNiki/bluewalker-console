@@ -3,7 +3,7 @@
   Source of public/og-image.jpg, the picture shown when a link to the site is shared.
   Drawn with the app's own globe. How to export it again: README.md, "リンクのプレビューとアイコン".
 -->
-<html lang="ja">
+<html lang="en">
   <head>
     <meta charset="UTF-8" />
     <title>Link preview picture</title>
@@ -12,7 +12,8 @@
       rel="stylesheet"
     />
     <style>
-      /* 600 x 315 at 2x = 1200 x 630 pixels, so everything still reads in a small preview */
+      /* 600 x 315 at 2x = 1200 x 630 pixels, so everything still reads in a small preview.
+         Some apps cut the sides off, down to a square: keep the words within the middle 300. */
       * { box-sizing: border-box; margin: 0; padding: 0; }
       body { background: #03060b; overflow: hidden; }
       .card {
@@ -36,22 +37,22 @@
       }
       .globe { position: absolute; left: 0; width: 600px; }
       .globe canvas { position: absolute; inset: 0; }
-      .copy { position: absolute; inset: 39px 0 auto; }
+      .copy { position: absolute; inset: 45px 0 auto; }
       h1 {
-        font: 700 94px/0.8 'Rajdhani', sans-serif;
+        font: 700 53px/0.8 'Rajdhani', sans-serif;
         letter-spacing: 0.035em;
         margin-right: -0.035em;
         color: #f2fbff;
-        text-shadow: 0 0 26px rgba(0, 240, 255, 0.45);
+        text-shadow: 0 0 20px rgba(0, 240, 255, 0.5);
       }
-      .sub { margin-top: 12px; font-size: 12.5px; font-weight: 500; letter-spacing: 0.235em; color: #00f0ff; }
-      .line { margin-top: 15px; font: 600 17px/1 'Hiragino Sans', 'Noto Sans JP', sans-serif; letter-spacing: 0.06em; }
+      .sub { margin: 11px -0.21em 0 0; font-size: 10.5px; font-weight: 500; letter-spacing: 0.21em; color: #00f0ff; }
+      .line { margin-top: 13px; font-size: 14.5px; font-weight: 500; line-height: 18px; }
       .cursor {
         display: inline-block;
-        width: 9px;
-        height: 18px;
-        margin-left: 5px;
-        vertical-align: -3px;
+        width: 8px;
+        height: 17px;
+        margin-left: 3px;
+        vertical-align: -4px;
         background: #00f0ff;
         box-shadow: 0 0 10px rgba(0, 240, 255, 0.8);
       }
@@ -76,7 +77,7 @@
         position: absolute;
         right: calc(100% + 2px);
         top: 50%;
-        width: 13px;
+        width: 11px;
         height: 1px;
         background: var(--c);
         transform-origin: 100% 0;
@@ -92,7 +93,7 @@
       <div class="copy">
         <h1>BLUEWALKER</h1>
         <p class="sub">TACTICAL CYBER OPERATIONS CONSOLE</p>
-        <p class="line">キーを打つだけで、作戦が進む<span class="cursor"></span></p>
+        <p class="line">Just type. The mission unfolds.<span class="cursor"></span></p>
       </div>
       <b class="corner tl"></b><b class="corner tr"></b><b class="corner bl"></b><b class="corner br"></b>
     </div>
@@ -104,12 +105,12 @@
       import { GEO_NODES, geoToVec } from '/src/data/globeRoutes.ts';
 
       const RAD = Math.PI / 180;
-      const LOOK_AT = { lat: -14, lon: 102 };
-      const PLANET = { cx: 300, cy: 558, radius: 350 };
+      const LOOK_AT = { lat: -14, lon: 104 };
+      const PLANET = { cx: 300, cy: 606, radius: 420 };
       const HOPS = [
         { from: 'tokyo', to: 'ulaanbaatar', color: '#00f0ff' },
         { from: 'ulaanbaatar', to: 'almaty', color: '#ffb020' },
-        { from: 'almaty', to: 'baku', color: '#00ff88' },
+        { from: 'almaty', to: 'istanbul', color: '#00ff88' },
       ];
 
       // The day side follows the clock: hold it at one moment, so every export looks the same
@@ -150,11 +151,11 @@
       scene.setRoutes(HOPS);
       for (let t = 0; t <= 5200; t += 40) scene.render(view, t, 40, false);
 
-      ['tokyo', 'ulaanbaatar', 'almaty', 'baku'].forEach((id) => {
+      ['tokyo', 'ulaanbaatar', 'almaty'].forEach((id) => {
         const { label, color, lat, lon } = GEO_NODES[id];
         const p = view.project(geoToVec({ lat, lon }, 1.008));
         const tag = Object.assign(document.createElement('span'), { className: 'place', textContent: label });
-        tag.style.cssText = `--c: ${color}; left: ${p.x + 21}px; top: ${p.y + top - 21}px`;
+        tag.style.cssText = `--c: ${color}; left: ${p.x + 18}px; top: ${p.y + top - 20}px`;
         card.append(tag);
       });
       await document.fonts.ready;

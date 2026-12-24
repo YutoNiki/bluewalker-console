@@ -91,17 +91,19 @@ npx wrangler delete
 
 リンクを貼ったときに出る題名・説明文・画像は、`index.html` の `og:` の行で決めています。画像は `public/og-image.jpg`（1200×630）、アイコンは `public/` の `favicon.svg`・`favicon.ico`・`apple-touch-icon.png` です。
 
-画像の文言やデザインは `design/og-image.html` で変えます。`npm run dev` を動かしたまま、次の2つで書き出します（Mac の場合）:
+画像の文言やデザインは `design/og-image.html` で変えます。`npm run dev` を動かしたまま、次の2つで書き出します（Mac の場合。2つ目には ImageMagick が必要です）:
 
 ```bash
 "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --headless --user-data-dir="$(mktemp -d)" --window-size=600,315 --force-device-scale-factor=2 --hide-scrollbars --virtual-time-budget=10000 --screenshot=/tmp/og-image.png http://localhost:5173/design/og-image.html
 ```
 
 ```bash
-sips -s format jpeg -s formatOptions 88 /tmp/og-image.png --out public/og-image.jpg
+magick /tmp/og-image.png -strip -sampling-factor 4:4:4 -interlace JPEG -quality 88 public/og-image.jpg
 ```
 
-SNS やチャットは画像を URL で覚えています。差し替えるときは `og-image-2.jpg` のように名前を変え、`index.html` の `og:image` も同じ名前にします。
+SNS やチャットは画像を URL で覚えています。差し替えたときは、`index.html` の `og:image` の末尾にある `?v=2` の数字を1つ増やします。
+
+カードによっては画像の左右が正方形近くまで切り取られるため、文字は中央に収めてください。
 
 ## 元に戻す
 
