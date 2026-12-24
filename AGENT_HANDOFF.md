@@ -88,6 +88,7 @@
   - no console errors; 60 fps with 11 windows (last measured at 1440×900 @2x: p95 16.8 ms per frame)
 
 ## 6. Going Back
-- Work since December 2026 is on the branch `feat/tactical-layouts-and-fx`, one commit per piece. `main` is the state before it, and the local tag `restore/2026-12-24-before` marks the same commit.
-- Whole state: `git switch main`. A single piece: `git revert <commit>` on the branch.
+- Work since December 2026 is on the branch `feat/tactical-layouts-and-fx`, one commit per piece. `main` is the state before it. Local tags: `restore/2026-12-24-before` (same commit as `main`) and `restore/2026-12-25-after` (finished state).
+- Whole state: `git switch main`. Any stage in between: `git switch -c <name> <commit>`; every commit type-checks on its own.
+- Later pieces build on earlier ones, so `git revert` of an old commit alone usually conflicts or stops compiling (the voice tap uses the sound engine of `0f1a665`, for example). Revert from the newest backwards.
 - The owner wants every change to stay reversible: branch, commit in small pieces, and never rewrite pushed history.
