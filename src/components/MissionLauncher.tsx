@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { memo } from 'react';
 import { ShieldAlert, Terminal, Crosshair, ChevronRight } from 'lucide-react';
 import { SCENARIOS } from '../data/scenarios';
 import { Scenario } from '../types/console';
@@ -11,13 +11,13 @@ interface MissionLauncherProps {
   canDismiss: boolean;
 }
 
-export const MissionLauncher: React.FC<MissionLauncherProps> = ({
+export const MissionLauncher: React.FC<MissionLauncherProps> = memo(function MissionLauncher({
   isOpen,
   activeScenarioId,
   onSelectScenario,
   onClose,
   canDismiss,
-}) => {
+}) {
   if (!isOpen) return null;
 
   return (
@@ -100,4 +100,4 @@ export const MissionLauncher: React.FC<MissionLauncherProps> = ({
       </div>
     </div>
   );
-};
+});

@@ -35,15 +35,16 @@ import {
   getScenarioCommandAtStep,
   SCENARIOS,
 } from './data/scenarios';
-import { createInitialWindows } from './data/windowDefaults';
+import { WORKSPACE_TOP } from './layout/layoutEngine';
+import { LAYOUT_MODES, useWindowManager } from './layout/useWindowManager';
 import {
   HudNotification,
+  LayoutMode,
   ModuleSimulationState,
   OverlayPayload,
   OverlayStyle,
   Scenario,
   WindowId,
-  WindowState,
 } from './types/console';
 
 const WINDOW_ICONS: Record<WindowId, React.ReactNode> = {
@@ -60,31 +61,41 @@ const WINDOW_ICONS: Record<WindowId, React.ReactNode> = {
   topology: <Network size={15} />,
 };
 
+const WINDOW_ORDER = Object.keys(WINDOW_ICONS) as WindowId[];
+
+/** Endless LIVE-OPS must not grow the DOM forever */
+const MAX_HISTORY = 360;
+
+const LAYOUT_KEYS = ['Digit1', 'Digit2', 'Digit3', 'Digit4'];
+
+/** Printable physical keys, for presses that an IME or dead key reports without a character */
+const CHAR_CODES =
+  /^(Key|Digit|Numpad|Intl|Space|Minus|Equal|Bracket|Backslash|Semicolon|Quote|Backquote|Comma|Period|Slash)/;
+
+const TEXT_INPUT_TYPES = /^(text|search|email|url|tel|password|number)$/;
+
+/** Only a real text field may keep its keystrokes; a focused button or select must not mute the shell */
+function isTextEntry(target: EventTarget | null): boolean {
+  if (target instanceof HTMLInputElement) return TEXT_INPUT_TYPES.test(target.type);
+  return target instanceof HTMLTextAreaElement;
+}
+
 function createBannerHistory(scenario: Scenario): TerminalHistoryEntry[] {
+  const stamp = Date.now();
   return [
     {
-      id: `ban-1-${scenario.id}-${Date.now()}`,
+      id: `ban-1-${scenario.id}-${stamp}`,
       kind: 'banner',
-      text: `╔══════════════════════════════════════════════════════════════════════════╗`,
+      text: `BLUEWALKER TACTICAL SHELL // ${scenario.codename}`,
     },
     {
-      id: `ban-2-${scenario.id}-${Date.now()}`,
-      kind: 'banner',
-      text: `║ BLUEWALKER TACTICAL SHELL // ${scenario.codename.padEnd(43, ' ')} ║`,
-    },
-    {
-      id: `ban-3-${scenario.id}-${Date.now()}`,
-      kind: 'banner',
-      text: `╚══════════════════════════════════════════════════════════════════════════╝`,
-    },
-    {
-      id: `ban-4-${scenario.id}-${Date.now()}`,
+      id: `ban-2-${scenario.id}-${stamp}`,
       kind: 'stdout',
       level: 'dim',
       text: `[SYS] CLEARANCE: ${scenario.clearance} | 10 STAGED PHASES + ENDLESS LIVE-OPS`,
     },
     {
-      id: `ban-5-${scenario.id}-${Date.now()}`,
+      id: `ban-3-${scenario.id}-${stamp}`,
       kind: 'stdout',
       level: 'info',
       text: `[SYS] Ready. Type any character key (1 key = 1 char) and press [ENTER] to execute.`,
@@ -103,15 +114,7 @@ export const App: React.FC = () => {
     [scenarioId]
   );
 
-  const [windows, setWindows] = useState<Record<WindowId, WindowState>>(() =>
-    createInitialWindows(
-      typeof window !== 'undefined' ? window.innerWidth : 1440,
-      typeof window !== 'undefined' ? window.innerHeight : 900,
-      SCENARIOS[0].initialWindows
-    )
-  );
-  const zCounterRef = useRef<number>(50);
-  const [focusedWindowId, setFocusedWindowId] = useState<WindowId | null>('terminal');
+  const { desk, actions: wm } = useWindowManager(SCENARIOS[0].initialWindows);
 
   const [stepIndex, setStepIndex] = useState<number>(0);
   const [typedCount, setTypedCount] = useState<number>(0);
@@ -127,16 +130,28 @@ export const App: React.FC = () => {
   const [overlay, setOverlay] = useState<OverlayPayload | null>(null);
   const [hudToasts, setHudToasts] = useState<HudNotification[]>([]);
   const [screenGlitch, setScreenGlitch] = useState<boolean>(false);
-  const timersRef = useRef<number[]>([]);
+  const timersRef = useRef<Set<number>>(new Set());
+
+  const schedule = useCallback((fn: () => void, ms: number) => {
+    const id = window.setTimeout(() => {
+      timersRef.current.delete(id);
+      fn();
+    }, ms);
+    timersRef.current.add(id);
+  }, []);
 
   const clearPendingTimers = useCallback(() => {
     timersRef.current.forEach((id) => window.clearTimeout(id));
-    timersRef.current = [];
+    timersRef.current.clear();
   }, []);
 
   useEffect(() => {
     return () => clearPendingTimers();
   }, [clearPendingTimers]);
+
+  const appendHistory = useCallback((entry: TerminalHistoryEntry) => {
+    setHistory((prev) => [...prev.slice(-(MAX_HISTORY - 1)), entry]);
+  }, []);
 
   const pushHudToasts = useCallback(
     (
@@ -152,28 +167,13 @@ export const App: React.FC = () => {
       }));
       setHudToasts((prev) => [...prev.slice(-4), ...created]);
       created.forEach((c) => {
-        const tid = window.setTimeout(() => {
+        schedule(() => {
           setHudToasts((prev) => prev.filter((item) => item.id !== c.id));
         }, 3600);
-        timersRef.current.push(tid);
       });
     },
-    []
+    [schedule]
   );
-
-  const bringToFront = useCallback((id: WindowId) => {
-    const nextZ = ++zCounterRef.current;
-    setWindows((prev) => ({
-      ...prev,
-      [id]: {
-        ...prev[id],
-        isOpen: true,
-        isMinimized: false,
-        zIndex: nextZ,
-      },
-    }));
-    setFocusedWindowId(id);
-  }, []);
 
   const initializeScenario = useCallback(
     (id: Scenario['id']) => {
@@ -189,15 +189,7 @@ export const App: React.FC = () => {
       setHistory(createBannerHistory(target));
       setSimState(createInitialSimState(target.id));
 
-      const freshWins = createInitialWindows(
-        window.innerWidth,
-        window.innerHeight,
-        target.initialWindows
-      );
-      zCounterRef.current = 55;
-      freshWins.terminal.zIndex = 55;
-      setWindows(freshWins);
-      setFocusedWindowId('terminal');
+      wm.reset(target.initialWindows);
       setLauncherOpen(false);
       setHasLaunchedOnce(true);
       soundEngine.playWindowOpen();
@@ -206,7 +198,7 @@ export const App: React.FC = () => {
         document.activeElement.blur();
       }
     },
-    [clearPendingTimers]
+    [clearPendingTimers, wm]
   );
 
   const triggerOverlay = useCallback((payload: Omit<OverlayPayload, 'id'>) => {
@@ -291,45 +283,36 @@ export const App: React.FC = () => {
     setTypedCount(cmd.command.length);
     soundEngine.playCommandExec();
 
-    setHistory((prev) => [
-      ...prev,
-      {
-        id: `cmd-${cmd.id}-${Date.now()}`,
-        kind: 'command',
-        prompt: cmd.prompt,
-        text: cmd.command,
-      },
-    ]);
+    appendHistory({
+      id: `cmd-${cmd.id}-${Date.now()}`,
+      kind: 'command',
+      prompt: cmd.prompt,
+      text: cmd.command,
+    });
 
     const baseDelay = 50;
     cmd.stdout.forEach((line, idx) => {
-      const delay = line.delayMs ?? (idx + 1) * baseDelay;
-      const tid = window.setTimeout(() => {
+      schedule(() => {
         soundEngine.playLogTick(line.level === 'err' || line.level === 'warn');
-        setHistory((prev) => [
-          ...prev,
-          {
-            id: `out-${cmd.id}-${idx}-${Date.now()}`,
-            kind: 'stdout',
-            text: line.text,
-            level: line.level || 'info',
-          },
-        ]);
-      }, delay);
-      timersRef.current.push(tid);
+        appendHistory({
+          id: `out-${cmd.id}-${idx}-${Date.now()}`,
+          kind: 'stdout',
+          text: line.text,
+          level: line.level || 'info',
+        });
+      }, line.delayMs ?? (idx + 1) * baseDelay);
     });
 
     const totalStreamTime = cmd.stdout.length * baseDelay + 80;
 
-    const finishTid = window.setTimeout(() => {
+    schedule(() => {
       if (cmd.effect.mutateState) {
         setSimState((prev) => cmd.effect.mutateState!(prev));
       }
 
       if (cmd.effect.screenGlitch) {
         setScreenGlitch(true);
-        const gTid = window.setTimeout(() => setScreenGlitch(false), 480);
-        timersRef.current.push(gTid);
+        schedule(() => setScreenGlitch(false), 480);
       }
 
       if (cmd.effect.hudToasts && cmd.effect.hudToasts.length > 0) {
@@ -341,38 +324,12 @@ export const App: React.FC = () => {
 
       if (toOpen.length > 0 || toPulse.length > 0) {
         soundEngine.playWindowOpen();
-        setWindows((prev) => {
-          const updated = { ...prev };
-          toOpen.forEach((wid) => {
-            updated[wid] = {
-              ...updated[wid],
-              isOpen: true,
-              isMinimized: false,
-              zIndex: ++zCounterRef.current,
-              pulseTick: (updated[wid].pulseTick || 0) + 1,
-            };
-          });
-          toPulse.forEach((wid) => {
-            if (!toOpen.includes(wid) && updated[wid].isOpen) {
-              updated[wid] = {
-                ...updated[wid],
-                pulseTick: (updated[wid].pulseTick || 0) + 1,
-              };
-            }
-          });
-          // Always keep terminal visible and easy to read
-          updated.terminal = {
-            ...updated.terminal,
-            isOpen: true,
-            isMinimized: false,
-          };
-          return updated;
-        });
+        wm.openPopups(toOpen, toPulse);
       }
 
       if (cmd.effect.overlay) {
         const ov = cmd.effect.overlay;
-        const ovTid = window.setTimeout(() => {
+        schedule(() => {
           triggerOverlay({
             type: ov.type,
             title: ov.title,
@@ -380,28 +337,38 @@ export const App: React.FC = () => {
             code: ov.code,
           });
         }, ov.delayMs ?? 110);
-        timersRef.current.push(ovTid);
       }
 
       setStepIndex((prev) => prev + 1);
       setTypedCount(0);
       setIsExecuting(false);
     }, totalStreamTime);
+  }, [activeScenario, appendHistory, isExecuting, pushHudToasts, schedule, stepIndex, triggerOverlay, wm]);
 
-    timersRef.current.push(finishTid);
-  }, [activeScenario, isExecuting, pushHudToasts, stepIndex, triggerOverlay]);
+  const handleSelectLayout = useCallback(
+    (mode: LayoutMode) => {
+      wm.setMode(mode);
+      soundEngine.playWindowOpen();
+    },
+    [wm]
+  );
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
+      const hasModifier = e.metaKey || e.ctrlKey || e.altKey;
+
       if (launcherOpen) {
         if (e.key === 'Escape' && hasLaunchedOnce) {
           e.preventDefault();
           setLauncherOpen(false);
         }
+        const picked = SCENARIOS[Number(e.key) - 1];
+        if (picked && !hasModifier) {
+          e.preventDefault();
+          initializeScenario(picked.id);
+        }
         return;
       }
-
-      const hasModifier = e.metaKey || e.ctrlKey || e.altKey;
 
       if (overlay) {
         // Any key dismisses instantly; browser shortcuts (Cmd+R etc.) keep working
@@ -410,74 +377,47 @@ export const App: React.FC = () => {
         return;
       }
 
-      if (hasModifier) return;
-
-      const target = e.target as HTMLElement | null;
-      if (
-        target &&
-        (target.tagName === 'INPUT' ||
-          target.tagName === 'TEXTAREA' ||
-          target.tagName === 'SELECT')
-      ) {
+      if (hasModifier) {
+        const slot = LAYOUT_KEYS.indexOf(e.code);
+        if (slot >= 0 && e.altKey && !e.metaKey && !e.ctrlKey) {
+          e.preventDefault();
+          e.stopPropagation();
+          handleSelectLayout(LAYOUT_MODES[slot]);
+        }
         return;
       }
+
+      if (isTextEntry(e.target)) return;
 
       // IME / dead keys report key="Process" or "Dead": still exactly one character per press
       const isCharKey =
         e.key.length === 1 ||
         ((e.key === 'Process' || e.key === 'Dead' || e.key === 'Unidentified') &&
-          /^(Key|Digit|Numpad|Intl|Space|Minus|Equal|Bracket|Backslash|Semicolon|Quote|Backquote|Comma|Period|Slash)/.test(
-            e.code
-          ));
+          CHAR_CODES.test(e.code));
 
-      if (isExecuting) {
-        // Swallow terminal keys so Enter / Space cannot re-trigger whichever button was clicked last
-        if (isCharKey || e.key === 'Enter' || e.key === 'Backspace') {
-          e.preventDefault();
-          e.stopPropagation();
-        }
-        return;
-      }
+      if (!isCharKey && e.key !== 'Enter' && e.key !== 'Backspace') return;
 
-      setWindows((prev) => {
-        if (!prev.terminal.isOpen || prev.terminal.isMinimized) {
-          return {
-            ...prev,
-            terminal: {
-              ...prev.terminal,
-              isOpen: true,
-              isMinimized: false,
-              zIndex: ++zCounterRef.current,
-            },
-          };
-        }
-        return prev;
-      });
-
-      const currentCmd = getScenarioCommandAtStep(activeScenario, stepIndex);
+      // From here on the key belongs to the shell, whichever button, select or popup has focus
+      e.preventDefault();
+      e.stopPropagation();
+      if (isExecuting) return;
+      wm.revealTerminal();
 
       if (e.key === 'Enter') {
-        e.preventDefault();
-        e.stopPropagation();
         executeCurrentCommand();
         return;
       }
 
       if (e.key === 'Backspace') {
-        e.preventDefault();
-        e.stopPropagation();
         soundEngine.playBackspace();
         setTypedCount((prev) => Math.max(0, prev - 1));
         return;
       }
 
       // STRICT 1 KEY = 1 CHARACTER PROGRESSION
-      if (isCharKey) {
-        e.preventDefault();
-        e.stopPropagation();
-        soundEngine.playKeystroke();
-        setTypedCount((prev) => Math.min(currentCmd.command.length, prev + 1));
-      }
+      const currentCmd = getScenarioCommandAtStep(activeScenario, stepIndex);
+      soundEngine.playKeystroke();
+      setTypedCount((prev) => Math.min(currentCmd.command.length, prev + 1));
     };
 
     window.addEventListener('keydown', onKeyDown, { capture: true });
@@ -485,57 +425,15 @@ export const App: React.FC = () => {
   }, [
     activeScenario,
     executeCurrentCommand,
+    handleSelectLayout,
     hasLaunchedOnce,
+    initializeScenario,
     isExecuting,
     launcherOpen,
     overlay,
     stepIndex,
+    wm,
   ]);
-
-  const handleCloseWindow = useCallback((id: WindowId) => {
-    setWindows((prev) => ({
-      ...prev,
-      [id]: { ...prev[id], isOpen: false, isMinimized: false },
-    }));
-  }, []);
-
-  const handleMinimizeWindow = useCallback((id: WindowId) => {
-    setWindows((prev) => ({
-      ...prev,
-      [id]: { ...prev[id], isMinimized: true },
-    }));
-  }, []);
-
-  const handleMoveWindow = useCallback((id: WindowId, x: number, y: number) => {
-    setWindows((prev) => ({
-      ...prev,
-      [id]: { ...prev[id], x, y },
-    }));
-  }, []);
-
-  const handleResizeWindow = useCallback(
-    (id: WindowId, x: number, y: number, width: number, height: number) => {
-      setWindows((prev) => ({
-        ...prev,
-        [id]: { ...prev[id], x, y, width, height },
-      }));
-    },
-    []
-  );
-
-  const handleResetLayout = useCallback(() => {
-    setWindows((prev) => {
-      const openIds = (Object.keys(prev) as WindowId[]).filter(
-        (k) => prev[k].isOpen && !prev[k].isMinimized
-      );
-      return createInitialWindows(
-        window.innerWidth,
-        window.innerHeight,
-        openIds.length > 0 ? openIds : activeScenario.initialWindows
-      );
-    });
-    soundEngine.playWindowOpen();
-  }, [activeScenario.initialWindows]);
 
   const handleToggleMute = useCallback(() => {
     setMuted((prev) => {
@@ -545,114 +443,129 @@ export const App: React.FC = () => {
     });
   }, []);
 
-  const renderWindowBody = (id: WindowId) => {
-    switch (id) {
-      case 'terminal':
-        return (
-          <TerminalWindow
-            scenario={activeScenario}
-            stepIndex={stepIndex}
-            typedCount={typedCount}
-            isExecuting={isExecuting}
-            history={history}
-            onResetScenario={() => initializeScenario(activeScenario.id)}
-          />
-        );
-      case 'globe':
-        return <GlobeModule state={simState.globe} />;
-      case 'cctv':
-        return (
-          <CctvModule
-            state={simState.cctv}
-            onSelectChannel={(ch) =>
-              setSimState((p) => ({ ...p, cctv: { ...p.cctv, selectedChannel: ch } }))
-            }
-            onToggleLoop={() => {
-              soundEngine.playCommandExec();
-              setSimState((p) => ({
-                ...p,
-                cctv: { ...p.cctv, loopInjected: !p.cctv.loopInjected },
-              }));
-            }}
-          />
-        );
-      case 'biometrics':
-        return (
-          <BiometricsModule
-            state={simState.biometrics}
-            onSetPass={(passLevel) =>
-              setSimState((p) => ({ ...p, biometrics: { ...p.biometrics, passLevel } }))
-            }
-          />
-        );
-      case 'radar':
-        return (
-          <RadarModule
-            state={simState.radar}
-            onChangeMode={(mode) => {
-              soundEngine.playCommandExec();
-              setSimState((p) => ({
-                ...p,
-                radar: {
-                  ...p.radar,
-                  mode,
-                  threatCount: mode === 'DRFM_JAMMING' ? 24 : mode === 'MASTER_OVERRIDE' ? 2 : 7,
-                },
-              }));
-            }}
-          />
-        );
-      case 'ledger':
-        return (
-          <LedgerModule
-            state={simState.ledger}
-            onToggleTamper={() =>
-              setSimState((p) => ({
-                ...p,
-                ledger: { ...p.ledger, tampered: !p.ledger.tampered },
-              }))
-            }
-          />
-        );
-      case 'telemetry':
-        return <TelemetryModule state={simState.telemetry} />;
-      case 'satellite':
-        return (
-          <SatelliteModule
-            state={simState.satellite}
-            onChangeMode={(orbitMode) =>
-              setSimState((p) => ({ ...p, satellite: { ...p.satellite, orbitMode } }))
-            }
-            onZoomChange={(zoomLevel) =>
-              setSimState((p) => ({ ...p, satellite: { ...p.satellite, zoomLevel } }))
-            }
-          />
-        );
-      case 'packets':
-        return (
-          <PacketsModule
-            state={simState.packets}
-            onTriggerInject={() =>
-              setSimState((p) => ({
-                ...p,
-                packets: {
-                  ...p.packets,
-                  exploitActive: !p.packets.exploitActive,
-                  injectedBytes: p.packets.injectedBytes + 16384,
-                },
-              }))
-            }
-          />
-        );
-      case 'voice':
-        return <VoiceModule state={simState.voice} />;
-      case 'topology':
-        return <TopologyModule state={simState.topology} />;
-    }
+  const patchSim = useCallback(
+    <K extends keyof ModuleSimulationState>(key: K, change: Partial<ModuleSimulationState[K]>) =>
+      setSimState((p) => ({ ...p, [key]: { ...p[key], ...change } })),
+    []
+  );
+
+  const restartScenario = useCallback(
+    () => initializeScenario(activeScenario.id),
+    [activeScenario.id, initializeScenario]
+  );
+
+  // Every body is memoized on its own slice: typing re-renders the shell and nothing else
+  const bodies: Record<WindowId, React.ReactNode> = {
+    terminal: useMemo(
+      () => (
+        <TerminalWindow
+          scenario={activeScenario}
+          stepIndex={stepIndex}
+          typedCount={typedCount}
+          isExecuting={isExecuting}
+          history={history}
+          onResetScenario={restartScenario}
+        />
+      ),
+      [activeScenario, history, isExecuting, restartScenario, stepIndex, typedCount]
+    ),
+    globe: useMemo(() => <GlobeModule state={simState.globe} />, [simState.globe]),
+    cctv: useMemo(
+      () => (
+        <CctvModule
+          state={simState.cctv}
+          onSelectChannel={(selectedChannel) => patchSim('cctv', { selectedChannel })}
+          onToggleLoop={() => {
+            soundEngine.playCommandExec();
+            patchSim('cctv', { loopInjected: !simState.cctv.loopInjected });
+          }}
+        />
+      ),
+      [patchSim, simState.cctv]
+    ),
+    biometrics: useMemo(
+      () => (
+        <BiometricsModule
+          state={simState.biometrics}
+          onSetPass={(passLevel) => patchSim('biometrics', { passLevel })}
+        />
+      ),
+      [patchSim, simState.biometrics]
+    ),
+    radar: useMemo(
+      () => (
+        <RadarModule
+          state={simState.radar}
+          onChangeMode={(mode) => {
+            soundEngine.playCommandExec();
+            patchSim('radar', {
+              mode,
+              threatCount: mode === 'DRFM_JAMMING' ? 24 : mode === 'MASTER_OVERRIDE' ? 2 : 7,
+            });
+          }}
+        />
+      ),
+      [patchSim, simState.radar]
+    ),
+    ledger: useMemo(
+      () => (
+        <LedgerModule
+          state={simState.ledger}
+          onToggleTamper={() => patchSim('ledger', { tampered: !simState.ledger.tampered })}
+        />
+      ),
+      [patchSim, simState.ledger]
+    ),
+    telemetry: useMemo(
+      () => <TelemetryModule state={simState.telemetry} />,
+      [simState.telemetry]
+    ),
+    satellite: useMemo(
+      () => (
+        <SatelliteModule
+          state={simState.satellite}
+          onChangeMode={(orbitMode) => patchSim('satellite', { orbitMode })}
+          onZoomChange={(zoomLevel) => patchSim('satellite', { zoomLevel })}
+        />
+      ),
+      [patchSim, simState.satellite]
+    ),
+    packets: useMemo(
+      () => (
+        <PacketsModule
+          state={simState.packets}
+          onTriggerInject={() =>
+            patchSim('packets', {
+              exploitActive: !simState.packets.exploitActive,
+              injectedBytes: simState.packets.injectedBytes + 16384,
+            })
+          }
+        />
+      ),
+      [patchSim, simState.packets]
+    ),
+    voice: useMemo(() => <VoiceModule state={simState.voice} />, [simState.voice]),
+    topology: useMemo(() => <TopologyModule state={simState.topology} />, [simState.topology]),
   };
 
+  const phaseBadge =
+    stepIndex < activeScenario.commands.length
+      ? `PHASE ${stepIndex + 1}/${activeScenario.commands.length}`
+      : `LIVE-OPS #${stepIndex + 1}`;
+
+  const openLauncher = useCallback(() => setLauncherOpen(true), []);
+  const closeLauncher = useCallback(() => setLauncherOpen(false), []);
+  const dismissToast = useCallback(
+    (id: number) => setHudToasts((prev) => prev.filter((t) => t.id !== id)),
+    []
+  );
+
   return (
-    <div className={`bw-desktop ${screenGlitch ? 'is-glitching' : ''}`}>
+    <div
+      className={`bw-desktop ${screenGlitch ? 'is-glitching' : ''}`}
+      data-layout={desk.mode}
+      style={{ '--bw-ws-top': `${WORKSPACE_TOP}px` } as React.CSSProperties}
+    >
       <div className="bw-bg-grid" aria-hidden="true" />
       <div className="bw-bg-vignette" aria-hidden="true" />
       <div className="bw-bg-watermark" aria-hidden="true">
@@ -665,60 +578,50 @@ export const App: React.FC = () => {
       <TopBar
         activeScenario={activeScenario}
         muted={muted}
-        onOpenLauncher={() => setLauncherOpen(true)}
-        onSelectScenario={(id) => initializeScenario(id)}
+        layoutMode={desk.mode}
+        onOpenLauncher={openLauncher}
+        onSelectScenario={initializeScenario}
         onTriggerTestOverlay={handleTestOverlay}
-        onResetLayout={handleResetLayout}
+        onSelectLayout={handleSelectLayout}
         onToggleMute={handleToggleMute}
       />
 
       {/* Non-blocking cascading HUD Tactical Notifications */}
-      <HudToastStack
-        toasts={hudToasts}
-        onDismissToast={(id) => setHudToasts((prev) => prev.filter((t) => t.id !== id))}
-      />
+      <HudToastStack toasts={hudToasts} onDismissToast={dismissToast} />
 
       <main className="bw-workspace">
-        {(Object.keys(windows) as WindowId[]).map((id) => {
-          const win = windows[id];
-          return (
-            <FloatingWindow
-              key={id}
-              win={win}
-              isFocused={focusedWindowId === id}
-              icon={WINDOW_ICONS[id]}
-              headerBadge={
-                id === 'terminal' ? (
-                  <span className="bw-win-pill">
-                    {stepIndex < activeScenario.commands.length
-                      ? `PHASE ${stepIndex + 1}/${activeScenario.commands.length}`
-                      : `LIVE-OPS #${stepIndex + 1}`}
-                  </span>
-                ) : undefined
-              }
-              onFocus={bringToFront}
-              onClose={handleCloseWindow}
-              onMinimize={handleMinimizeWindow}
-              onMove={handleMoveWindow}
-              onResize={handleResizeWindow}
-            >
-              {renderWindowBody(id)}
-            </FloatingWindow>
-          );
-        })}
+        {WINDOW_ORDER.map((id) => (
+          <FloatingWindow
+            key={id}
+            win={desk.windows[id]}
+            isFocused={desk.focusedId === id}
+            icon={WINDOW_ICONS[id]}
+            badge={id === 'terminal' ? phaseBadge : undefined}
+            autoLayout={desk.mode !== 'free'}
+            onFocus={wm.focus}
+            onClose={wm.close}
+            onMinimize={wm.minimize}
+            onMove={wm.move}
+            onResize={wm.resize}
+            onToggleStage={wm.toggleStage}
+            onUnpin={wm.unpin}
+          >
+            {bodies[id]}
+          </FloatingWindow>
+        ))}
       </main>
 
       <DockBar
-        windows={windows}
-        focusedWindowId={focusedWindowId}
-        onSummonWindow={bringToFront}
+        windows={desk.windows}
+        focusedWindowId={desk.focusedId}
+        onSummonWindow={wm.summon}
       />
 
       <MissionLauncher
         isOpen={launcherOpen}
         activeScenarioId={activeScenario.id}
         onSelectScenario={initializeScenario}
-        onClose={() => setLauncherOpen(false)}
+        onClose={closeLauncher}
         canDismiss={hasLaunchedOnce}
       />
 

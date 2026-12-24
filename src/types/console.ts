@@ -11,6 +11,9 @@ export type WindowId =
   | 'voice'
   | 'topology';
 
+// grid: aligned tiles / focus: one dominant stage + live thumbnails / cascade: fanned stack / free: manual
+export type LayoutMode = 'grid' | 'focus' | 'cascade' | 'free';
+
 export type OverlayStyle =
   | 'ALERT'
   | 'PASSED'
@@ -49,6 +52,10 @@ export interface WindowState {
   zIndex: number;
   accent: 'cyan' | 'amber' | 'crimson' | 'emerald';
   pulseTick?: number; // Increments when a command updates/animates this window
+  layoutTick?: number; // Increments when the layout engine moves this window (drives the glide animation)
+  openedAt?: number; // Monotonic open order, keeps auto-layouts stable
+  userPlaced?: boolean; // Dragged or resized by hand: auto-layouts leave it alone until re-tiled
+  role?: 'stage' | 'rail'; // FOCUS mode only
 }
 
 export interface ModuleSimulationState {

@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from 'react';
+import React, { memo, useLayoutEffect, useRef } from 'react';
 import { getScenarioCommandAtStep } from '../data/scenarios';
 import { Scenario } from '../types/console';
 
@@ -19,6 +19,65 @@ interface TerminalWindowProps {
   onResetScenario: () => void;
 }
 
+const SHELL_TOKENS = /\s+|"(?:[^"\\]|\\.)*"?|'[^']*'?|&&|\|\||[|;<>&]+|[^\s"'|;<>&]+/g;
+
+function tokenClass(token: string, isCommandSlot: boolean): string {
+  if (/^["']/.test(token)) return 'bw-sh-str';
+  if (/^[|;<>&]/.test(token)) return 'bw-sh-op';
+  if (/^-/.test(token)) return 'bw-sh-flag';
+  if (/^[A-Z_][A-Z0-9_]*=/.test(token)) return 'bw-sh-var';
+  if (isCommandSlot) return 'bw-sh-cmd';
+  if (/^(0x[\da-f]+|[\d.:/,-]+)$/i.test(token)) return 'bw-sh-num';
+  if (/[/~]/.test(token)) return 'bw-sh-path';
+  return 'bw-sh-arg';
+}
+
+/**
+ * Colors shell syntax. It only ever receives text that is already on screen (typed or executed), so it
+ * cannot leak upcoming characters, and the spans concatenate back to exactly the same string.
+ */
+function highlightShell(text: string): React.ReactNode[] {
+  let commandSlot = true;
+  return (text.match(SHELL_TOKENS) ?? []).map((token, i) => {
+    if (/^\s/.test(token)) return token;
+    const cls = tokenClass(token, commandSlot);
+    if (cls === 'bw-sh-op') commandSlot = !/^[<>]/.test(token);
+    else if (cls !== 'bw-sh-var') commandSlot = token === 'sudo';
+    return (
+      <span key={i} className={cls}>
+        {token}
+      </span>
+    );
+  });
+}
+
+const HistoryLines: React.FC<{ history: TerminalHistoryEntry[] }> = memo(function HistoryLines({
+  history,
+}) {
+  return (
+    <>
+      {history.map((item) => {
+        if (item.kind === 'command') {
+          return (
+            <div key={item.id} className="bw-term-line bw-term-cmd-executed">
+              <span className="bw-term-prompt">{item.prompt}</span>{' '}
+              <span className="bw-term-cmd-text">{highlightShell(item.text)}</span>
+            </div>
+          );
+        }
+        return (
+          <div
+            key={item.id}
+            className={`bw-term-line ${item.kind === 'banner' ? 'bw-term-banner' : `bw-term-stdout bw-lvl-${item.level || 'info'}`}`}
+          >
+            {item.text}
+          </div>
+        );
+      })}
+    </>
+  );
+});
+
 export const TerminalWindow: React.FC<TerminalWindowProps> = ({
   scenario,
   stepIndex,
@@ -29,11 +88,23 @@ export const TerminalWindow: React.FC<TerminalWindowProps> = ({
 }) => {
   const scrollRef = useRef<HTMLDivElement | null>(null);
 
-  useEffect(() => {
+  // Before paint, so the active line never flashes below the fold
+  useLayoutEffect(() => {
     if (scrollRef.current) {
       scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
     }
   }, [history, typedCount, isExecuting, stepIndex]);
+
+  // Tiles change height without any terminal state changing: keep the prompt in view then, too
+  useLayoutEffect(() => {
+    const el = scrollRef.current;
+    if (!el) return;
+    const observer = new ResizeObserver(() => {
+      el.scrollTop = el.scrollHeight;
+    });
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
 
   const isEndlessPhase = stepIndex >= scenario.commands.length;
   const currentCmd = getScenarioCommandAtStep(scenario, stepIndex);
@@ -71,40 +142,17 @@ export const TerminalWindow: React.FC<TerminalWindowProps> = ({
       </div>
 
       <div className="bw-terminal-output" ref={scrollRef} data-testid="terminal-output">
-        {history.map((item) => {
-          if (item.kind === 'banner') {
-            return (
-              <div key={item.id} className="bw-term-line bw-term-banner">
-                {item.text}
-              </div>
-            );
-          }
-          if (item.kind === 'command') {
-            return (
-              <div key={item.id} className="bw-term-line bw-term-cmd-executed">
-                <span className="bw-term-prompt">{item.prompt}</span>{' '}
-                <span className="bw-term-cmd-text">{item.text}</span>
-              </div>
-            );
-          }
-          return (
-            <div
-              key={item.id}
-              className={`bw-term-line bw-term-stdout bw-lvl-${item.level || 'info'}`}
-            >
-              {item.text}
-            </div>
-          );
-        })}
+        <HistoryLines history={history} />
 
         {/* Active Input Prompt Line — STRICTLY NO GHOST TEXT */}
         {!isExecuting && (
           <div className="bw-term-active-line" data-testid="terminal-active-line">
             <span className="bw-term-prompt">{currentCmd.prompt}</span>{' '}
             <span className="bw-term-typed" data-testid="terminal-typed-text">
-              {visibleTypedText}
+              {highlightShell(visibleTypedText)}
             </span>
-            <span className="bw-term-cursor" aria-hidden="true" />
+            {/* Keyed to the keystroke so the cursor stays solid while typing and only blinks when idle */}
+            <span key={typedCount} className="bw-term-cursor" aria-hidden="true" />
           </div>
         )}
 
@@ -117,12 +165,9 @@ export const TerminalWindow: React.FC<TerminalWindowProps> = ({
 
       <div className="bw-terminal-footer">
         <span>[ANY KEY] +1 CHAR</span>
-        <span>•</span>
         <span>[BACKSPACE] -1 CHAR</span>
-        <span>•</span>
         <span>[ENTER] EXECUTE</span>
-        <span>•</span>
-        <span>
+        <span className="bw-term-footer-phase">
           {isEndlessPhase
             ? `ENDLESS LIVE-OPS ACTIVE (CMD #${stepIndex + 1})`
             : `MISSION PHASE ${stepIndex + 1}/${scenario.commands.length}`}
