@@ -1,354 +1,145 @@
-import React, { useEffect, useMemo, useRef } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { soundEngine } from '../../audio/soundEngine';
+import { getPortrait, Point, Portrait } from '../../fx/portrait';
+import { CanvasFrame, useCanvasLoop } from '../../fx/useCanvasLoop';
 import { ModuleSimulationState } from '../../types/console';
+import { Counter } from '../Counter';
+
+type Pass = ModuleSimulationState['biometrics']['passLevel'];
 
 interface BiometricsModuleProps {
   state: ModuleSimulationState['biometrics'];
-  onSetPass: (pass: 0 | 1 | 2 | 3) => void;
+  onSetPass: (pass: Pass) => void;
 }
 
-// Generate exact 68 canonical facial landmark normalized coordinates around center (0, 0) in [-1, 1]
-function build68Landmarks(): Array<[number, number]> {
-  const pts: Array<[number, number]> = [];
-  // 1..17: Jawline contour (17 pts)
-  for (let i = 0; i < 17; i++) {
-    const t = (i / 16) * Math.PI; // 0 to PI
-    const x = -Math.cos(t) * 0.56;
-    const y = -0.06 + Math.sin(t) * 0.72;
-    pts.push([x, y]);
-  }
-  // 18..22: Left eyebrow (5 pts)
-  for (let i = 0; i < 5; i++) {
-    const u = i / 4;
-    pts.push([-0.42 + u * 0.27, -0.26 - Math.sin(u * Math.PI) * 0.06]);
-  }
-  // 23..27: Right eyebrow (5 pts)
-  for (let i = 0; i < 5; i++) {
-    const u = i / 4;
-    pts.push([0.15 + u * 0.27, -0.26 - Math.sin(u * Math.PI) * 0.06]);
-  }
-  // 28..31: Nose bridge (4 pts)
-  for (let i = 0; i < 4; i++) {
-    pts.push([0, -0.18 + i * 0.1]);
-  }
-  // 32..36: Lower nose base (5 pts)
-  for (let i = 0; i < 5; i++) {
-    const u = (i - 2) / 2;
-    pts.push([u * 0.13, 0.17 - Math.abs(u) * 0.03]);
-  }
-  // 37..42: Left eye (6 pts)
-  for (let i = 0; i < 6; i++) {
-    const a = (i / 6) * Math.PI * 2;
-    pts.push([-0.26 + Math.cos(a) * 0.11, -0.14 + Math.sin(a) * 0.045]);
-  }
-  // 43..48: Right eye (6 pts)
-  for (let i = 0; i < 6; i++) {
-    const a = (i / 6) * Math.PI * 2;
-    pts.push([0.26 + Math.cos(a) * 0.11, -0.14 + Math.sin(a) * 0.045]);
-  }
-  // 49..60: Outer lip loop (12 pts)
-  for (let i = 0; i < 12; i++) {
-    const a = (i / 12) * Math.PI * 2;
-    pts.push([Math.cos(a) * 0.2, 0.36 + Math.sin(a) * 0.075]);
-  }
-  // 61..68: Inner lip loop (8 pts)
-  for (let i = 0; i < 8; i++) {
-    const a = (i / 8) * Math.PI * 2;
-    pts.push([Math.cos(a) * 0.13, 0.36 + Math.sin(a) * 0.035]);
-  }
-  return pts; // Total = 17 + 5 + 5 + 4 + 5 + 6 + 6 + 12 + 8 = 68 landmarks
+const FONT = '"JetBrains Mono", ui-monospace, Menlo, monospace';
+const CYAN = '#00f0ff';
+const EMERALD = '#00ff88';
+const AMBER = '#ffb020';
+
+const PASSES = [
+  { label: 'RAW ROI // 48x48', psnr: 14.2, zoom: 1, score: 18.4 },
+  { label: 'PASS 1 // MOTION DEBLUR', psnr: 24.8, zoom: 1.12, score: 51.2 },
+  { label: 'PASS 2 // REAL-ESRGAN x4', psnr: 31.6, zoom: 1.26, score: 84.7 },
+  { label: 'PASS 3 // ARCFACE LOCK', psnr: 39.4, zoom: 1.4, score: 0 },
+];
+
+/** Super-resolution works through the picture tile by tile */
+const TILES = 8;
+const TILE_MS = 10;
+const STEP_MS = 760;
+/** Points a head pose is solved from: nose, chin, eye corners, mouth corners */
+const POSE_POINTS = [30, 8, 36, 45, 48, 54];
+
+/** Where the landmark fit starts before it converges on the face */
+function meanShape(points: Point[]): Point[] {
+  const cx = points.reduce((sum, p) => sum + p[0], 0) / points.length;
+  const cy = points.reduce((sum, p) => sum + p[1], 0) / points.length;
+  return points.map(([x, y]) => [cx + (x - cx) * 1.3 + (y - cy) * 0.12 + 0.035, cy + (y - cy) * 1.18 - (x - cx) * 0.12 - 0.03]);
 }
 
-const PASS_META: Record<0 | 1 | 2 | 3, { label: string; psnr: string; zoom: number; pixelBlock: number; score: number }> = {
-  0: { label: 'RAW ROI [48x48 MOSAIC]', psnr: '14.2 dB', zoom: 1.0, pixelBlock: 16, score: 18.4 },
-  1: { label: 'PASS 1 // MOTION DEBLUR', psnr: '24.8 dB', zoom: 1.16, pixelBlock: 8, score: 51.2 },
-  2: { label: 'PASS 2 // ESRGAN HALLUCINATE', psnr: '31.6 dB', zoom: 1.32, pixelBlock: 3, score: 84.7 },
-  3: { label: 'PASS 3 // ARCFACE BIOMETRIC LOCK', psnr: '39.4 dB', zoom: 1.46, pixelBlock: 1, score: 99.4 },
-};
+interface Stage {
+  pass: Pass;
+  before: Pass;
+  /** When `pass` came on screen */
+  since: number;
+  zoom: number;
+}
 
 export const BiometricsModule: React.FC<BiometricsModuleProps> = ({ state, onSetPass }) => {
-  const canvasRef = useRef<HTMLCanvasElement | null>(null);
-  const landmarks = useMemo(() => build68Landmarks(), []);
-  const offscreenRef = useRef<HTMLCanvasElement | null>(null);
-  const animRef = useRef({ zoom: 1.0, currentPass: state.passLevel });
+  const { passLevel, subjectCode } = state;
+  const portrait = useMemo(() => getPortrait(subjectCode), [subjectCode]);
+  const start = useMemo(() => meanShape(portrait.landmarks), [portrait]);
 
+  // The pass on screen climbs one step at a time, also when a command jumps straight to the match
+  const [shown, setShown] = useState<Pass>(0);
+  const shownRef = useRef(shown);
+  const subjectRef = useRef(subjectCode);
   useEffect(() => {
-    // Draw clean high-resolution procedural subject portrait onto offscreen 260x260 buffer once
-    const off = document.createElement('canvas');
-    off.width = 260;
-    off.height = 260;
-    const octx = off.getContext('2d');
-    if (octx) {
-      // Tactical surveillance dark background with urban bokeh
-      const bg = octx.createRadialGradient(130, 120, 20, 130, 130, 150);
-      bg.addColorStop(0, '#1e3545');
-      bg.addColorStop(0.65, '#0c1824');
-      bg.addColorStop(1, '#04080e');
-      octx.fillStyle = bg;
-      octx.fillRect(0, 0, 260, 260);
-
-      // Shoulders / Coat silhouette
-      octx.fillStyle = '#101b26';
-      octx.beginPath();
-      octx.moveTo(25, 260);
-      octx.quadraticCurveTo(60, 198, 130, 198);
-      octx.quadraticCurveTo(200, 198, 235, 260);
-      octx.closePath();
-      octx.fill();
-
-      // Neck
-      octx.fillStyle = '#8299a8';
-      octx.fillRect(108, 172, 44, 34);
-
-      // Head shaded volume
-      const skin = octx.createRadialGradient(122, 112, 12, 130, 126, 78);
-      skin.addColorStop(0, '#d8e8f2');
-      skin.addColorStop(0.55, '#9ab2c2');
-      skin.addColorStop(1, '#4b6272');
-      octx.fillStyle = skin;
-      octx.beginPath();
-      octx.ellipse(130, 122, 54, 68, 0, 0, Math.PI * 2);
-      octx.fill();
-
-      // Hair silhouette
-      octx.fillStyle = '#16222c';
-      octx.beginPath();
-      octx.ellipse(130, 82, 56, 36, 0, Math.PI, Math.PI * 2);
-      octx.lineTo(185, 115);
-      octx.quadraticCurveTo(165, 84, 130, 86);
-      octx.quadraticCurveTo(92, 84, 75, 115);
-      octx.closePath();
-      octx.fill();
-
-      // Eyebrows
-      octx.strokeStyle = '#1c2b38';
-      octx.lineWidth = 4.2;
-      octx.beginPath();
-      octx.moveTo(92, 102);
-      octx.quadraticCurveTo(106, 97, 118, 103);
-      octx.moveTo(142, 103);
-      octx.quadraticCurveTo(154, 97, 168, 102);
-      octx.stroke();
-
-      // Eyes (iris + pupil + catchlight)
-      [105, 155].forEach((ex) => {
-        octx.fillStyle = '#eef7fc';
-        octx.beginPath();
-        octx.ellipse(ex, 114, 11, 5.2, 0, 0, Math.PI * 2);
-        octx.fill();
-
-        octx.fillStyle = '#1b3142';
-        octx.beginPath();
-        octx.arc(ex, 114, 4.4, 0, Math.PI * 2);
-        octx.fill();
-
-        octx.fillStyle = '#ffffff';
-        octx.fillRect(ex - 2, 112, 2, 2);
-      });
-
-      // Nose shadow & bridge
-      octx.strokeStyle = 'rgba(42, 64, 80, 0.7)';
-      octx.lineWidth = 2.2;
-      octx.beginPath();
-      octx.moveTo(130, 112);
-      octx.lineTo(127, 142);
-      octx.lineTo(136, 145);
-      octx.stroke();
-
-      // Lips
-      octx.fillStyle = '#5d7586';
-      octx.beginPath();
-      octx.ellipse(130, 162, 18, 5.5, 0, 0, Math.PI * 2);
-      octx.fill();
-      octx.strokeStyle = '#2d4150';
-      octx.lineWidth = 1.6;
-      octx.beginPath();
-      octx.moveTo(112, 162);
-      octx.quadraticCurveTo(130, 164, 148, 162);
-      octx.stroke();
-    }
-    offscreenRef.current = off;
-  }, []);
-
-  // Auto-step passes smoothly when triggered to Pass 3 from command
-  const prevPassRef = useRef(state.passLevel);
-  useEffect(() => {
-    if (state.passLevel === 3 && prevPassRef.current === 0) {
-      // Stage animated cascade Pass 1 -> Pass 2 -> Pass 3
-      animRef.current.currentPass = 1;
-      soundEngine.playBiometricPass(1);
-      const t1 = window.setTimeout(() => {
-        animRef.current.currentPass = 2;
-        soundEngine.playBiometricPass(2);
-      }, 460);
-      const t2 = window.setTimeout(() => {
-        animRef.current.currentPass = 3;
-        soundEngine.playBiometricPass(3);
-      }, 940);
-      prevPassRef.current = state.passLevel;
-      return () => {
-        clearTimeout(t1);
-        clearTimeout(t2);
-      };
-    }
-    animRef.current.currentPass = state.passLevel;
-    prevPassRef.current = state.passLevel;
-  }, [state.passLevel]);
-
-  useEffect(() => {
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-
-    const pixelTemp = document.createElement('canvas');
-    let raf = 0;
-
-    const render = (time: number) => {
-      const pass = animRef.current.currentPass;
-      const meta = PASS_META[pass];
-      animRef.current.zoom += (meta.zoom - animRef.current.zoom) * 0.1;
-
-      const parent = canvas.parentElement;
-      const cw = Math.max(180, parent ? parent.clientWidth : 260);
-      const ch = Math.max(180, parent ? parent.clientHeight : 260);
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
-
-      if (canvas.width !== Math.floor(cw * dpr) || canvas.height !== Math.floor(ch * dpr)) {
-        canvas.width = Math.floor(cw * dpr);
-        canvas.height = Math.floor(ch * dpr);
-      }
-
-      const ctx = canvas.getContext('2d');
-      const src = offscreenRef.current;
-      if (ctx && src) {
-        ctx.save();
-        ctx.scale(dpr, dpr);
-        ctx.fillStyle = '#050a11';
-        ctx.fillRect(0, 0, cw, ch);
-
-        const size = Math.min(cw, ch) * 0.86;
-        const drawSize = size * animRef.current.zoom;
-        const dx = (cw - drawSize) / 2;
-        const dy = (ch - drawSize) / 2;
-
-        // Mosaic / Super-Resolution down-up sampling based on pass block size
-        const block = meta.pixelBlock;
-        const lowResW = Math.max(16, Math.floor(260 / block));
-        pixelTemp.width = lowResW;
-        pixelTemp.height = lowResW;
-        const pctx = pixelTemp.getContext('2d');
-        if (pctx) {
-          pctx.imageSmoothingEnabled = pass >= 2;
-          pctx.drawImage(src, 0, 0, lowResW, lowResW);
-        }
-
-        ctx.imageSmoothingEnabled = pass >= 2;
-        ctx.drawImage(pixelTemp, 0, 0, lowResW, lowResW, dx, dy, drawSize, drawSize);
-
-        // Overlay 68-point facial landmarks on Pass 2 & Pass 3
-        if (pass >= 2) {
-          const faceScale = drawSize * 0.37;
-          const fcx = cw / 2;
-          const fcy = ch / 2 - drawSize * 0.015;
-
-          // Subtle biometric mesh connections
-          ctx.strokeStyle = pass === 3 ? 'rgba(0, 255, 136, 0.32)' : 'rgba(0, 240, 255, 0.25)';
-          ctx.lineWidth = 0.8;
-          ctx.beginPath();
-          for (let i = 0; i < 16; i++) {
-            const [x1, y1] = landmarks[i];
-            const [x2, y2] = landmarks[i + 1];
-            ctx.moveTo(fcx + x1 * faceScale, fcy + y1 * faceScale);
-            ctx.lineTo(fcx + x2 * faceScale, fcy + y2 * faceScale);
-          }
-          ctx.stroke();
-
-          // Draw all 68 landmark nodes
-          landmarks.forEach(([lx, ly], idx) => {
-            const px = fcx + lx * faceScale;
-            const py = fcy + ly * faceScale;
-            ctx.fillStyle = pass === 3 ? '#00ff88' : '#00f0ff';
-            ctx.fillRect(px - 1.5, py - 1.5, 3, 3);
-            if (pass === 3 && idx % 11 === 0) {
-              ctx.font = '8px "JetBrains Mono", monospace';
-              ctx.fillStyle = 'rgba(0, 255, 136, 0.8)';
-              ctx.fillText(`P${idx + 1}`, px + 4, py - 2);
-            }
-          });
-        }
-
-        // Scanning laser sweep
-        const scanY = ((time * 0.14) % ch);
-        const laserGrad = ctx.createLinearGradient(0, scanY - 18, 0, scanY + 4);
-        laserGrad.addColorStop(0, 'rgba(0, 240, 255, 0)');
-        laserGrad.addColorStop(1, pass === 3 ? 'rgba(0, 255, 136, 0.55)' : 'rgba(0, 240, 255, 0.5)');
-        ctx.fillStyle = laserGrad;
-        ctx.fillRect(0, scanY - 18, cw, 22);
-
-        // Tactical reticle brackets
-        const rPad = 16;
-        ctx.strokeStyle = pass === 3 ? '#00ff88' : '#00f0ff';
-        ctx.lineWidth = 1.5;
-        const bLen = 18;
-        // TL, TR, BL, BR
-        ctx.beginPath();
-        ctx.moveTo(rPad, rPad + bLen); ctx.lineTo(rPad, rPad); ctx.lineTo(rPad + bLen, rPad);
-        ctx.moveTo(cw - rPad - bLen, rPad); ctx.lineTo(cw - rPad, rPad); ctx.lineTo(cw - rPad, rPad + bLen);
-        ctx.moveTo(rPad, ch - rPad - bLen); ctx.lineTo(rPad, ch - rPad); ctx.lineTo(rPad + bLen, ch - rPad);
-        ctx.moveTo(cw - rPad - bLen, ch - rPad); ctx.lineTo(cw - rPad, ch - rPad); ctx.lineTo(cw - rPad, ch - rPad - bLen);
-        ctx.stroke();
-
-        ctx.restore();
-      }
-      raf = requestAnimationFrame(render);
+    const show = (pass: Pass) => {
+      shownRef.current = pass;
+      setShown(pass);
     };
+    const newFace = subjectRef.current !== subjectCode;
+    subjectRef.current = subjectCode;
+    if (newFace) show(0);
+    if (passLevel <= shownRef.current) {
+      if (passLevel < shownRef.current) soundEngine.playBiometricPass(passLevel);
+      show(passLevel);
+      return;
+    }
+    let timer = 0;
+    const climb = () => {
+      const next = (shownRef.current + 1) as Pass;
+      show(next);
+      soundEngine.playBiometricPass(next);
+      if (next < passLevel) timer = window.setTimeout(climb, STEP_MS);
+    };
+    timer = window.setTimeout(climb, newFace ? 420 : 60);
+    return () => window.clearTimeout(timer);
+  }, [passLevel, subjectCode]);
 
-    raf = requestAnimationFrame(render);
-    return () => cancelAnimationFrame(raf);
-  }, [landmarks]);
+  const stage = useRef<Stage>({ pass: 0, before: 0, since: -9999, zoom: 1 });
+  const comparing = useRef(false);
 
-  const activeMeta = PASS_META[state.passLevel];
+  const canvasRef = useCanvasLoop((frame) => {
+    const s = stage.current;
+    if (s.pass !== shown) {
+      s.before = s.pass;
+      s.pass = shown;
+      s.since = frame.t;
+    }
+    s.zoom += (PASSES[shown].zoom - s.zoom) * (1 - Math.exp(-frame.dt / 190));
+    drawFace(frame, portrait, start, s, comparing.current);
+  });
 
-  const handleAdvancePass = () => {
-    const next = ((state.passLevel + 1) % 4) as 0 | 1 | 2 | 3;
-    soundEngine.playBiometricPass(next);
-    onSetPass(next);
-  };
+  const matched = shown === 3;
+  const score = matched ? state.matchScore : PASSES[shown].score;
 
   return (
     <div className="bw-mod-biometrics">
       <div className="bw-bio-viewport">
-        <canvas ref={canvasRef} className="bw-full-canvas" />
-        <div className="bw-bio-badge-overlay">{activeMeta.label}</div>
+        <canvas
+          ref={canvasRef}
+          className="bw-full-canvas"
+          title="Hold and drag to compare with the raw crop"
+          onPointerDown={(e) => {
+            comparing.current = true;
+            e.currentTarget.setPointerCapture(e.pointerId);
+          }}
+          onPointerUp={() => (comparing.current = false)}
+          onPointerCancel={() => (comparing.current = false)}
+        />
+        <div className={`bw-bio-badge-overlay ${matched ? 'is-matched' : ''}`}>{PASSES[shown].label}</div>
       </div>
 
       <div className="bw-bio-sidebar">
         <div className="bw-bio-section">
           <div className="bw-bio-label">SUBJECT DOSSIER</div>
-          <div className="bw-bio-value-lg">
-            {state.passLevel === 3 ? state.subjectName : 'UNRESOLVED ROI #9941'}
-          </div>
-          <div className="bw-bio-sub">
-            ID: {state.passLevel === 3 ? state.subjectCode : 'PENDING DECONVOLUTION'}
-          </div>
+          <div className="bw-bio-value-lg">{matched ? state.subjectName : 'UNRESOLVED ROI #9941'}</div>
+          <div className="bw-bio-sub">{matched ? subjectCode : 'PENDING DECONVOLUTION'}</div>
         </div>
 
         <div className="bw-bio-section">
-          <div className="bw-bio-label">68-PT ARCFACE SIMILARITY</div>
-          <div className={`bw-bio-score ${state.passLevel === 3 ? 'is-matched' : ''}`}>
-            {activeMeta.score.toFixed(1)}%
+          <div className="bw-bio-label">ARCFACE SIMILARITY</div>
+          <div className={`bw-bio-score ${matched ? 'is-matched' : ''}`}>
+            <Counter value={score} format={(n) => `${n.toFixed(1)}%`} />
           </div>
           <div className="bw-progress-track">
-            <div
-              className={`bw-progress-fill ${state.passLevel === 3 ? 'is-emerald' : ''}`}
-              style={{ width: `${activeMeta.score}%` }}
-            />
+            <div className={`bw-progress-fill ${matched ? 'is-emerald' : ''}`} style={{ width: `${score}%` }} />
           </div>
-          <div className="bw-bio-metrics-grid">
-            <div>PSNR: <span>{activeMeta.psnr}</span></div>
-            <div>ZOOM: <span>{activeMeta.zoom.toFixed(2)}x</span></div>
-            <div>MESH: <span>{state.passLevel >= 2 ? '68 / 68 PTS' : '0 / 68 PTS'}</span></div>
-            <div>STATUS: <span>{state.passLevel === 3 ? 'VERIFIED' : 'ENHANCING'}</span></div>
-          </div>
+        </div>
+
+        <div className="bw-bio-section bw-bio-embedding">
+          <div className="bw-bio-label">EMBEDDING // PROBE : GALLERY</div>
+          <EmbeddingStrips code={subjectCode} similarity={score / 100} />
+        </div>
+
+        <div className="bw-bio-metrics-grid">
+          <div>PSNR <span><Counter value={PASSES[shown].psnr} format={(n) => `${n.toFixed(1)} dB`} /></span></div>
+          <div>ZOOM <span>{PASSES[shown].zoom.toFixed(2)}x</span></div>
+          <div>MESH <span>{shown >= 2 ? '68 / 68' : '0 / 68'}</span></div>
+          <div>STATE <span>{matched ? 'VERIFIED' : 'ENHANCING'}</span></div>
         </div>
 
         <div className="bw-bio-controls">
@@ -357,21 +148,266 @@ export const BiometricsModule: React.FC<BiometricsModuleProps> = ({ state, onSet
               <button
                 key={p}
                 type="button"
-                className={`bw-mini-btn ${state.passLevel === p ? 'is-active' : ''}`}
-                onClick={() => {
-                  soundEngine.playBiometricPass(p);
-                  onSetPass(p);
-                }}
+                className={`bw-mini-btn ${passLevel === p ? 'is-active' : ''}`}
+                onClick={() => onSetPass(p)}
               >
                 {p === 0 ? 'RAW' : `P${p}`}
               </button>
             ))}
           </div>
-          <button type="button" className="bw-action-btn" onClick={handleAdvancePass}>
-            {state.passLevel < 3 ? 'ENHANCE SUPER-RES PASS ➔' : 'RESET TO RAW MOSAIC'}
+          <button type="button" className="bw-action-btn" onClick={() => onSetPass(((passLevel + 1) % 4) as Pass)}>
+            {passLevel < 3 ? 'ENHANCE NEXT PASS ➔' : 'RESET TO RAW CROP'}
           </button>
         </div>
       </div>
     </div>
   );
+};
+
+function drawFace({ ctx, w, h, t, pointer }: CanvasFrame, portrait: Portrait, start: Point[], stage: Stage, comparing: boolean) {
+  const { pass, before, since, zoom } = stage;
+  const color = pass === 3 ? EMERALD : CYAN;
+  const age = t - since;
+
+  // The picture fills the window; very wide or flat windows get a blurred border instead of a cropped chin
+  const side = Math.max(Math.min(w, h), Math.min(Math.max(w, h), Math.min(w, h) * 1.3)) * zoom;
+  const place = (lens: number, focus: number) => {
+    const at = lens / 2 - focus * side;
+    return side >= lens ? Math.min(0, Math.max(lens - side, at)) : (lens - side) / 2;
+  };
+  const ox = place(w, 0.5);
+  const oy = place(h, 0.515);
+  const at = ([x, y]: Point): Point => [ox + x * side, oy + y * side];
+
+  const picture = (p: number) => {
+    ctx.imageSmoothingEnabled = p > 0;
+    ctx.drawImage(portrait.passes[p], ox, oy, side, side);
+    ctx.imageSmoothingEnabled = true;
+  };
+  ctx.fillStyle = '#04090e';
+  ctx.fillRect(0, 0, w, h);
+  if (side < Math.max(w, h)) {
+    const cover = Math.max(w, h) * 1.2;
+    ctx.globalAlpha = 0.45;
+    ctx.drawImage(portrait.passes[1], (w - cover) / 2, (h - cover) / 2, cover, cover);
+    ctx.globalAlpha = 1;
+  }
+
+  const upgrading = pass > before && age < TILES * TILES * TILE_MS + 260;
+  if (upgrading) {
+    picture(before);
+    const size = side / TILES;
+    const done = age / TILE_MS;
+    ctx.save();
+    ctx.beginPath();
+    for (let i = 0; i < Math.min(TILES * TILES, done); i++) {
+      ctx.rect(ox + (i % TILES) * size, oy + Math.floor(i / TILES) * size, size + 0.5, size + 0.5);
+    }
+    ctx.clip();
+    picture(pass);
+    ctx.restore();
+    for (let i = Math.max(0, Math.floor(done) - 22); i < Math.min(TILES * TILES, done); i++) {
+      const fresh = 1 - (done - i) / 22;
+      ctx.globalAlpha = fresh;
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 1;
+      ctx.strokeRect(ox + (i % TILES) * size + 0.5, oy + Math.floor(i / TILES) * size + 0.5, size - 1, size - 1);
+      ctx.globalAlpha = fresh * fresh * 0.22;
+      ctx.fillStyle = color;
+      ctx.fillRect(ox + (i % TILES) * size, oy + Math.floor(i / TILES) * size, size, size);
+    }
+    ctx.globalAlpha = 1;
+  } else {
+    picture(pass);
+  }
+
+  // Landmark fit: the mean shape converges on the face in ten rounds
+  const fitted = pass < 2 ? 0 : before >= 2 && pass > before ? 10 : Math.max(0, (age - 420) / 75);
+  if (pass >= 2 && fitted > 0) {
+    const round = Math.floor(fitted) + Math.min(1, (fitted % 1) * 2.2);
+    const off = fitted >= 10 ? 0 : 0.56 ** round;
+    const points = portrait.landmarks.map(([x, y], i) => at([x + (start[i][0] - x) * off, y + (start[i][1] - y) * off]));
+    drawMesh(ctx, points, portrait, color, Math.min(1, fitted / 7), side, t);
+    if (pass === 3 && Math.min(w, h) > 200) drawPose(ctx, points, portrait, side, Math.min(1, age / 700));
+  }
+
+  // Detection box, still searching on the raw passes
+  const xs = portrait.landmarks.map((p) => p[0]);
+  const ys = portrait.landmarks.map((p) => p[1]);
+  const wobble = pass === 0 ? 0.012 : pass === 1 ? 0.005 : 0;
+  const shake = (k: number) => Math.sin(Math.floor(t / 130) * 12.9 + k * 78.2) * wobble;
+  const [x1, y1] = at([Math.min(...xs) - 0.05 + shake(1), Math.min(...ys) - 0.15 + shake(2)]);
+  const [x2, y2] = at([Math.max(...xs) + 0.05 + shake(3), Math.max(...ys) + 0.045 + shake(4)]);
+  const arm = side * 0.05;
+  ctx.strokeStyle = pass < 2 ? AMBER : color;
+  ctx.lineWidth = 1.6;
+  ctx.beginPath();
+  [[x1, y1, 1, 1], [x2, y1, -1, 1], [x1, y2, 1, -1], [x2, y2, -1, -1]].forEach(([x, y, dx, dy]) => {
+    ctx.moveTo(x + dx * arm, y);
+    ctx.lineTo(x, y);
+    ctx.lineTo(x, y + dy * arm);
+  });
+  ctx.stroke();
+  if (w > 170) {
+    ctx.font = `600 9.5px ${FONT}`;
+    ctx.fillStyle = pass < 2 ? AMBER : color;
+    // On the right: the head pose takes the upper left corner
+    ctx.textAlign = 'right';
+    ctx.fillText(['ROI #9941', 'FACE 0.71', 'FACE 0.98', 'FACE 0.998'][pass], Math.min(w - 6, x2), Math.max(12, y1 - 6));
+    ctx.textAlign = 'left';
+  }
+  if (pass === 3 && fitted > 0 && side > 300 && Math.min(w, h) > 200) drawPoseReadout(ctx, portrait);
+
+  // Slow scan line
+  const scan = ((t * 0.09) % (h + 90)) - 30;
+  const beam = ctx.createLinearGradient(0, scan - 26, 0, scan);
+  beam.addColorStop(0, 'rgba(0, 240, 255, 0)');
+  beam.addColorStop(1, pass === 3 ? 'rgba(0, 255, 136, 0.2)' : 'rgba(0, 240, 255, 0.2)');
+  ctx.fillStyle = beam;
+  ctx.fillRect(0, scan - 26, w, 26);
+  ctx.fillStyle = color;
+  ctx.globalAlpha = 0.45;
+  ctx.fillRect(0, scan, w, 0.8);
+  ctx.globalAlpha = 1;
+
+  // Raw crop on the left of the pointer
+  if (comparing && pass > 0) {
+    const x = Math.min(w - 1, Math.max(1, pointer.x));
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(0, 0, x, h);
+    ctx.clip();
+    picture(0);
+    ctx.restore();
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(x - 0.75, 0, 1.5, h);
+    ctx.beginPath();
+    ctx.arc(x, h / 2, 9, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#04090e';
+    ctx.font = `700 11px ${FONT}`;
+    ctx.textAlign = 'center';
+    ctx.fillText('↔', x, h / 2 + 4);
+    [['RAW', x - 28, AMBER], [`P${pass}`, x + 28, color]].forEach(([label, lx, tint]) => {
+      ctx.fillStyle = 'rgba(3, 9, 16, 0.85)';
+      ctx.fillRect((lx as number) - 15, 8, 30, 15);
+      ctx.fillStyle = tint as string;
+      ctx.fillText(label as string, lx as number, 19.5);
+    });
+    ctx.textAlign = 'left';
+  }
+}
+
+function drawMesh(ctx: CanvasRenderingContext2D, points: Point[], portrait: Portrait, color: string, grown: number, side: number, t: number) {
+  const { mesh } = portrait;
+  const count = Math.floor(mesh.length * grown);
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 0.8;
+  ctx.globalAlpha = 0.34;
+  ctx.beginPath();
+  for (let i = 0; i < count; i++) {
+    const [a, b, c] = mesh[i];
+    ctx.moveTo(...points[a]);
+    ctx.lineTo(...points[b]);
+    ctx.lineTo(...points[c]);
+    ctx.closePath();
+  }
+  ctx.stroke();
+  // A facet lights up now and then
+  ctx.fillStyle = color;
+  for (let k = 0; k < 4; k++) {
+    const phase = t / 900 + k * 0.25;
+    const [a, b, c] = mesh[Math.floor(Math.abs(Math.sin(Math.floor(phase) * 91.7 + k * 17.3)) * count)] ?? mesh[0];
+    ctx.globalAlpha = 0.18 * Math.sin((phase % 1) * Math.PI);
+    ctx.beginPath();
+    ctx.moveTo(...points[a]);
+    ctx.lineTo(...points[b]);
+    ctx.lineTo(...points[c]);
+    ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+  const dot = Math.min(1.7, side * 0.0036);
+  ctx.beginPath();
+  points.forEach(([x, y]) => ctx.rect(x - dot, y - dot, dot * 2, dot * 2));
+  ctx.fill();
+}
+
+function drawPose(ctx: CanvasRenderingContext2D, points: Point[], portrait: Portrait, side: number, grown: number) {
+  const { yaw, pitch, roll } = portrait.pose;
+  ctx.font = `600 8.5px ${FONT}`;
+  ctx.strokeStyle = '#ffffff';
+  ctx.fillStyle = '#ffffff';
+  ctx.lineWidth = 1;
+  POSE_POINTS.forEach((i) => {
+    const [x, y] = points[i];
+    ctx.globalAlpha = 0.85 * grown;
+    ctx.beginPath();
+    ctx.arc(x, y, 4.5, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.fillText(`P${i + 1}`, x + 7, y - 5);
+  });
+  // Head axes out of the tip of the nose
+  const rad = Math.PI / 180;
+  const [sy, cy] = [Math.sin(yaw * rad), Math.cos(yaw * rad)];
+  const [sp, cp] = [Math.sin(pitch * rad), Math.cos(pitch * rad)];
+  const [sr, cr] = [Math.sin(roll * rad), Math.cos(roll * rad)];
+  const [nx, ny] = points[30];
+  const len = side * 0.11 * grown;
+  const axis = (x: number, y: number, color: string) => {
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(nx, ny);
+    ctx.lineTo(nx + (x * cr - y * sr) * len, ny + (x * sr + y * cr) * len);
+    ctx.stroke();
+  };
+  ctx.globalAlpha = 0.95 * grown;
+  axis(cy, -sy * sp, '#ff5a72');
+  axis(0, -cp, '#5dff9b');
+  axis(sy * 2.6, sp * 2.6, '#58c8ff');
+  ctx.globalAlpha = 1;
+}
+
+function drawPoseReadout(ctx: CanvasRenderingContext2D, portrait: Portrait) {
+  const { yaw, pitch, roll } = portrait.pose;
+  ctx.font = `600 8.5px ${FONT}`;
+  ctx.fillStyle = 'rgba(3, 9, 16, 0.86)';
+  ctx.fillRect(8, 8, 104, 40);
+  [['YAW', yaw, '#58c8ff'], ['PITCH', pitch, '#ff5a72'], ['ROLL', roll, '#5dff9b']].forEach(([name, value, color], i) => {
+    ctx.fillStyle = color as string;
+    ctx.fillText(name as string, 14, 20 + i * 11.5);
+    ctx.fillStyle = '#e4f6ff';
+    const v = value as number;
+    ctx.fillText(`${v < 0 ? '-' : '+'}${Math.abs(v).toFixed(1).padStart(4, '0')}°`, 60, 20 + i * 11.5);
+  });
+}
+
+/** Two rows of the embedding: the closer the match, the more the rows look alike */
+const EmbeddingStrips: React.FC<{ code: string; similarity: number }> = ({ code, similarity }) => {
+  const cells = 56;
+  const vectors = useMemo(() => {
+    let seed = 7;
+    for (const ch of code) seed = (seed * 31 + ch.charCodeAt(0)) % 2147483647;
+    const next = () => {
+      seed = (seed * 16807) % 2147483647;
+      return (seed / 2147483647) * 2 - 1;
+    };
+    return Array.from({ length: cells }, () => ({ gallery: next(), noise: next() }));
+  }, [code]);
+  const current = useRef(similarity);
+  const canvasRef = useCanvasLoop(({ ctx, w, h, dt }) => {
+    current.current += (similarity - current.current) * (1 - Math.exp(-dt / 220));
+    const c = current.current;
+    const cell = w / cells;
+    const row = (h - 3) / 2;
+    ctx.clearRect(0, 0, w, h);
+    vectors.forEach(({ gallery, noise }, i) => {
+      const probe = gallery * c + noise * Math.sqrt(Math.max(0, 1 - c * c));
+      [probe, gallery].forEach((v, k) => {
+        ctx.fillStyle = v < 0 ? `rgba(0, 200, 255, ${0.1 + Math.min(1, -v) * 0.85})` : `rgba(255, 176, 32, ${0.1 + Math.min(1, v) * 0.85})`;
+        ctx.fillRect(i * cell, k * (row + 3), Math.max(1, cell - 0.6), row);
+      });
+    });
+  });
+  return <canvas ref={canvasRef} className="bw-bio-strips" />;
 };

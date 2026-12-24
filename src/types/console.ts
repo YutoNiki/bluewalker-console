@@ -11,6 +11,9 @@ export type WindowId =
   | 'voice'
   | 'topology';
 
+// grid: aligned tiles / focus: one dominant stage + live thumbnails / cascade: fanned stack / free: manual
+export type LayoutMode = 'grid' | 'focus' | 'cascade' | 'free';
+
 export type OverlayStyle =
   | 'ALERT'
   | 'PASSED'
@@ -49,6 +52,10 @@ export interface WindowState {
   zIndex: number;
   accent: 'cyan' | 'amber' | 'crimson' | 'emerald';
   pulseTick?: number; // Increments when a command updates/animates this window
+  layoutTick?: number; // Increments when the layout engine moves this window (drives the glide animation)
+  openedAt?: number; // Monotonic open order, keeps auto-layouts stable
+  userPlaced?: boolean; // Dragged or resized by hand: auto-layouts leave it alone until re-tiled
+  role?: 'stage' | 'rail'; // FOCUS mode only
 }
 
 export interface ModuleSimulationState {
@@ -64,9 +71,9 @@ export interface ModuleSimulationState {
   };
   biometrics: {
     passLevel: 0 | 1 | 2 | 3;
-    isScanning: boolean;
     subjectName: string;
     subjectCode: string;
+    /** Similarity (%) the subject reaches on the last pass */
     matchScore: number;
   };
   radar: {
@@ -136,9 +143,16 @@ export interface CommandEffect {
   mutateState?: (prev: ModuleSimulationState) => ModuleSimulationState;
 }
 
+/** MITRE ATT&CK mapping (T1xxx = Enterprise, T0xxx = ICS matrix) */
+export interface KillChainTag {
+  tactic: string;
+  technique: string;
+}
+
 export interface ScenarioCommand {
   id: string;
   stepLabel: string;
+  killChain: KillChainTag;
   prompt: string;
   command: string;
   stdout: Array<{

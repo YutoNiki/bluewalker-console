@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { memo } from 'react';
 import {
   Activity,
   Binary,
@@ -39,11 +39,21 @@ export const DOCK_ITEMS: Array<{
   { id: 'telemetry', label: 'FFT / FW', shortCode: 'SYS-RF', icon: <Activity size={15} /> },
 ];
 
-export const DockBar: React.FC<DockBarProps> = ({
+/** Dragging a window changes `windows` on every pointer move; the dock only cares about open/minimized */
+const sameDockState = (a: DockBarProps, b: DockBarProps) =>
+  a.focusedWindowId === b.focusedWindowId &&
+  a.onSummonWindow === b.onSummonWindow &&
+  DOCK_ITEMS.every(
+    ({ id }) =>
+      a.windows[id].isOpen === b.windows[id].isOpen &&
+      a.windows[id].isMinimized === b.windows[id].isMinimized
+  );
+
+export const DockBar: React.FC<DockBarProps> = memo(function DockBar({
   windows,
   focusedWindowId,
   onSummonWindow,
-}) => {
+}) {
   return (
     <nav className="bw-dockbar" aria-label="Tactical Module Dock">
       <div className="bw-dock-inner">
@@ -57,7 +67,7 @@ export const DockBar: React.FC<DockBarProps> = ({
               key={item.id}
               type="button"
               data-testid={`dock-btn-${item.id}`}
-              className={`bw-dock-item ${isVisible ? 'is-open' : ''} ${w.isMinimized ? 'is-minimized' : ''} ${isFocused ? 'is-focused' : ''}`}
+              className={`bw-dock-item bw-accent-${w.accent} ${isVisible ? 'is-open' : ''} ${w.isMinimized ? 'is-minimized' : ''} ${isFocused ? 'is-focused' : ''}`}
               onClick={() => onSummonWindow(item.id)}
               title={`${item.label} (Click to open / bring to front)`}
             >
@@ -73,4 +83,4 @@ export const DockBar: React.FC<DockBarProps> = ({
       </div>
     </nav>
   );
-};
+}, sameDockState);

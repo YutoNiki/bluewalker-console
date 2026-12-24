@@ -1,57 +1,97 @@
-import React, { useEffect, useState } from 'react';
+import React, { memo, useEffect, useState } from 'react';
 import {
   AlertOctagon,
   CheckCircle,
   Crosshair,
   FolderKanban,
+  Layers,
   LayoutGrid,
+  LayoutPanelLeft,
+  LucideIcon,
   Maximize2,
+  Move,
+  RadioTower,
+  ShieldCheck,
   Volume2,
   VolumeX,
+  Waves,
   Zap,
 } from 'lucide-react';
 import { SCENARIOS } from '../data/scenarios';
-import { OverlayStyle, Scenario } from '../types/console';
+import { LayoutMode, OverlayStyle, Scenario } from '../types/console';
 
 interface TopBarProps {
   activeScenario: Scenario;
   muted: boolean;
+  ambience: boolean;
+  layoutMode: LayoutMode;
   onOpenLauncher: () => void;
   onSelectScenario: (id: Scenario['id']) => void;
   onTriggerTestOverlay: (style: OverlayStyle) => void;
-  onResetLayout: () => void;
+  onSelectLayout: (mode: LayoutMode) => void;
   onToggleMute: () => void;
+  onToggleAmbience: () => void;
 }
 
-export const TopBar: React.FC<TopBarProps> = ({
-  activeScenario,
-  muted,
-  onOpenLauncher,
-  onSelectScenario,
-  onTriggerTestOverlay,
-  onResetLayout,
-  onToggleMute,
-}) => {
-  const [clock, setClock] = useState('');
+const FX_TESTS: Array<{
+  style: OverlayStyle;
+  testId: string;
+  label: string;
+  tone: string;
+  icon: LucideIcon;
+}> = [
+  { style: 'BREACH', testId: 'test-breach-btn', label: 'BREACH', tone: 'bw-top-btn-amber', icon: Zap },
+  { style: 'SATELLITE_LOCK', testId: 'test-orbit-btn', label: 'ORBIT', tone: '', icon: Crosshair },
+  { style: 'ALERT', testId: 'test-alert-btn', label: 'ALERT', tone: 'bw-top-btn-alert', icon: AlertOctagon },
+  { style: 'PASSED', testId: 'test-passed-btn', label: 'PASSED', tone: 'bw-top-btn-passed', icon: CheckCircle },
+  { style: 'TRACE_EVADED', testId: 'test-cloak-btn', label: 'CLOAK', tone: '', icon: ShieldCheck },
+  { style: 'EMP_JAM', testId: 'test-emp-btn', label: 'EMP', tone: 'bw-top-btn-alert', icon: RadioTower },
+];
+
+// Order matches the Alt/Option + 1..4 shortcuts
+const LAYOUTS: Array<{ mode: LayoutMode; label: string; hint: string; icon: LucideIcon }> = [
+  { mode: 'grid', label: 'GRID', hint: 'Every window in its own tile', icon: LayoutGrid },
+  { mode: 'focus', label: 'FOCUS', hint: 'One main stage, the rest as live thumbnails', icon: LayoutPanelLeft },
+  { mode: 'cascade', label: 'CASCADE', hint: 'Fanned stack, every title bar readable', icon: Layers },
+  { mode: 'free', label: 'FREE', hint: 'Windows stay where you put them', icon: Move },
+];
+
+const UtcClock: React.FC = () => {
+  const [clock, setClock] = useState(() => new Date().toISOString().slice(11, 19));
 
   useEffect(() => {
-    const tick = () => {
-      const d = new Date();
-      const utc = d.toISOString().slice(11, 19);
-      setClock(`${utc} UTC`);
-    };
-    tick();
-    const id = window.setInterval(tick, 1000);
+    const id = window.setInterval(() => setClock(new Date().toISOString().slice(11, 19)), 1000);
     return () => clearInterval(id);
   }, []);
 
-  const toggleFullscreen = () => {
-    if (!document.fullscreenElement) {
-      document.documentElement.requestFullscreen?.().catch(() => {});
-    } else {
-      document.exitFullscreen?.().catch(() => {});
-    }
-  };
+  return (
+    <span className="bw-top-clock">
+      {clock} <small>UTC</small>
+    </span>
+  );
+};
+
+function toggleFullscreen() {
+  if (!document.fullscreenElement) {
+    document.documentElement.requestFullscreen?.().catch(() => {});
+  } else {
+    document.exitFullscreen?.().catch(() => {});
+  }
+}
+
+export const TopBar: React.FC<TopBarProps> = memo(function TopBar({
+  activeScenario,
+  muted,
+  ambience,
+  layoutMode,
+  onOpenLauncher,
+  onSelectScenario,
+  onTriggerTestOverlay,
+  onSelectLayout,
+  onToggleMute,
+  onToggleAmbience,
+}) {
+  const activeSlot = LAYOUTS.findIndex((l) => l.mode === layoutMode);
 
   return (
     <header className="bw-topbar">
@@ -72,6 +112,7 @@ export const TopBar: React.FC<TopBarProps> = ({
           <FolderKanban size={13} className="bw-txt-cyan" />
           <select
             aria-label="Active Mission Scenario"
+            name="active-mission"
             data-testid="topbar-scenario-select"
             className="bw-scenario-select"
             value={activeScenario.id}
@@ -83,11 +124,7 @@ export const TopBar: React.FC<TopBarProps> = ({
               </option>
             ))}
           </select>
-          <button
-            type="button"
-            className="bw-top-btn"
-            onClick={onOpenLauncher}
-          >
+          <button type="button" className="bw-top-btn" onClick={onOpenLauncher}>
             MISSIONS
           </button>
         </div>
@@ -95,82 +132,87 @@ export const TopBar: React.FC<TopBarProps> = ({
 
       <div className="bw-topbar-center">
         <span className="bw-top-telemetry">
-          MODULES: <strong>11 ACTIVE</strong>
-        </span>
-        <span className="bw-top-sep">|</span>
-        <span className="bw-top-telemetry">
-          REGION: <strong>{activeScenario.region}</strong>
+          REGION <strong>{activeScenario.region}</strong>
         </span>
       </div>
 
       <div className="bw-topbar-right">
-        <button
-          type="button"
-          data-testid="test-breach-btn"
-          className="bw-top-btn bw-top-btn-amber"
-          onClick={() => onTriggerTestOverlay('BREACH')}
-          title="Test Breach Animation"
+        <div className="bw-fx-tests" role="group" aria-label="Preview fullscreen effects">
+          {FX_TESTS.map(({ style, testId, label, tone, icon: Icon }) => (
+            <button
+              key={style}
+              type="button"
+              data-testid={testId}
+              className={`bw-top-btn ${tone}`}
+              onClick={() => onTriggerTestOverlay(style)}
+              title={`Preview ${label} fullscreen effect`}
+              aria-label={`Preview ${label} fullscreen effect`}
+            >
+              <Icon size={13} />
+              <span className="bw-top-btn-label">{label}</span>
+            </button>
+          ))}
+        </div>
+
+        <div
+          className="bw-layout-switch"
+          role="group"
+          aria-label="Window layout"
+          style={{ '--bw-seg-index': activeSlot } as React.CSSProperties}
         >
-          <Zap size={12} /> BREACH
-        </button>
-        <button
-          type="button"
-          data-testid="test-orbit-btn"
-          className="bw-top-btn"
-          onClick={() => onTriggerTestOverlay('SATELLITE_LOCK')}
-          title="Test Orbital Lock Animation"
-        >
-          <Crosshair size={12} /> ORBIT
-        </button>
-        <button
-          type="button"
-          data-testid="test-alert-btn"
-          className="bw-top-btn bw-top-btn-alert"
-          onClick={() => onTriggerTestOverlay('ALERT')}
-          title="Test Fullscreen Intrusion Alert Overlay"
-        >
-          <AlertOctagon size={12} /> ALERT
-        </button>
-        <button
-          type="button"
-          data-testid="test-passed-btn"
-          className="bw-top-btn bw-top-btn-passed"
-          onClick={() => onTriggerTestOverlay('PASSED')}
-          title="Test Fullscreen Passed Overlay"
-        >
-          <CheckCircle size={12} /> PASSED
-        </button>
+          <span className="bw-seg-thumb" aria-hidden="true" />
+          {LAYOUTS.map(({ mode, label, hint, icon: Icon }, idx) => (
+            <button
+              key={mode}
+              type="button"
+              data-testid={`layout-${mode}-btn`}
+              className={`bw-seg-btn ${layoutMode === mode ? 'is-active' : ''}`}
+              aria-pressed={layoutMode === mode}
+              title={`${label}: ${hint} [Alt/⌥ + ${idx + 1}]${layoutMode === mode && mode !== 'free' ? ' — click again to re-tile' : ''}`}
+              onClick={() => onSelectLayout(mode)}
+            >
+              <Icon size={12} />
+              <span>{label}</span>
+            </button>
+          ))}
+        </div>
 
         <button
           type="button"
-          className="bw-top-btn"
-          onClick={onResetLayout}
-          title="Reset Floating Window Positions"
+          data-testid="ambience-toggle-btn"
+          className={`bw-top-btn bw-top-btn-icon ${ambience && !muted ? '' : 'is-off'}`}
+          onClick={onToggleAmbience}
+          aria-pressed={ambience}
+          title={ambience ? 'Turn background ambience off' : 'Turn background ambience on'}
+          aria-label="Background ambience"
         >
-          <LayoutGrid size={12} /> TILE
+          <Waves size={14} />
         </button>
 
         <button
           type="button"
           data-testid="mute-toggle-btn"
-          className="bw-top-btn"
+          className={`bw-top-btn bw-top-btn-icon ${muted ? 'is-off' : ''}`}
           onClick={onToggleMute}
+          aria-pressed={muted}
           title={muted ? 'Unmute Procedural Audio' : 'Mute Procedural Audio'}
+          aria-label={muted ? 'Unmute Procedural Audio' : 'Mute Procedural Audio'}
         >
           {muted ? <VolumeX size={14} /> : <Volume2 size={14} />}
         </button>
 
         <button
           type="button"
-          className="bw-top-btn"
+          className="bw-top-btn bw-top-btn-icon"
           onClick={toggleFullscreen}
           title="Toggle Fullscreen"
+          aria-label="Toggle Fullscreen"
         >
-          <Maximize2 size={12} />
+          <Maximize2 size={13} />
         </button>
 
-        <span className="bw-top-clock">{clock}</span>
+        <UtcClock />
       </div>
     </header>
   );
-};
+});

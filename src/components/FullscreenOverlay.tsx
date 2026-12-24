@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   AlertTriangle,
   CheckCircle2,
@@ -11,7 +11,10 @@ import { OverlayPayload } from '../types/console';
 
 interface FullscreenOverlayProps {
   overlay: OverlayPayload | null;
-  onDismiss: () => void;
+  /** Its time is up */
+  onExpire: () => void;
+  /** Clicked away */
+  onSkip: () => void;
 }
 
 const ALERT_POPUPS = [
@@ -19,7 +22,7 @@ const ALERT_POPUPS = [
   { id: 2, top: '19%', left: '61%', code: 'FW_TRACE_0x4B', msg: 'ACTIVE COUNTER-PROBE DEPLOYED ON EGRESS SOCKET 443' },
   { id: 3, top: '60%', left: '11%', code: 'MEM_GUARD_0xE2', msg: 'KERNEL AUDITD NETLINK INTEGRITY VIOLATION DETECTED' },
   { id: 4, top: '66%', left: '60%', code: 'SOC_TIER3_0x7C', msg: 'EMERGENCY CONTAINMENT PROTOCOL INITIATED — ISOLATING VLAN' },
-  { id: 5, top: '38%', left: '68%', code: 'HSM_TAMPER_0x19', msg: 'ANOMALOUS PKCS#11 SIGNATURE SEQUENCE DETECTED' },
+  { id: 5, top: '30%', left: '68%', code: 'HSM_TAMPER_0x19', msg: 'ANOMALOUS PKCS#11 SIGNATURE SEQUENCE DETECTED' },
 ];
 
 const BREACH_POPUPS = [
@@ -36,29 +39,31 @@ const TRACE_POPUPS = [
   { id: 4, top: '64%', left: '58%', code: 'ZERO-FORENSICS', msg: 'HOSTILE SS7 TRACEBACK TERMINATED AT DEAD DROP' },
 ];
 
-export const FullscreenOverlay: React.FC<FullscreenOverlayProps> = ({ overlay, onDismiss }) => {
+export const FullscreenOverlay: React.FC<FullscreenOverlayProps> = ({ overlay, onExpire, onSkip }) => {
   const [fading, setFading] = useState(false);
+  const onExpireRef = useRef(onExpire);
+  onExpireRef.current = onExpire;
+  const overlayId = overlay?.id ?? null;
 
+  // Keyed to the overlay id only: unrelated App re-renders (toasts, glitch, drags) must never
+  // restart these timers, otherwise the overlay outlives its 1.2-1.5s budget.
   useEffect(() => {
-    if (!overlay) {
-      setFading(false);
-      return;
-    }
     setFading(false);
+    if (overlayId === null) return;
 
     const fadeTimer = window.setTimeout(() => {
       setFading(true);
     }, 1150);
 
     const removeTimer = window.setTimeout(() => {
-      onDismiss();
+      onExpireRef.current();
     }, 1420);
 
     return () => {
       clearTimeout(fadeTimer);
       clearTimeout(removeTimer);
     };
-  }, [overlay, onDismiss]);
+  }, [overlayId]);
 
   if (!overlay) return null;
 
@@ -94,7 +99,7 @@ export const FullscreenOverlay: React.FC<FullscreenOverlayProps> = ({ overlay, o
     <div
       data-testid={`fullscreen-overlay-${overlay.type.toLowerCase()}`}
       className={`bw-fs-overlay ${styleClass} ${fading ? 'is-fading' : ''}`}
-      onClick={onDismiss}
+      onClick={onSkip}
     >
       {/* Orbital Crosshair Converging Lines for SATELLITE_LOCK */}
       {overlay.type === 'SATELLITE_LOCK' && (
@@ -129,7 +134,8 @@ export const FullscreenOverlay: React.FC<FullscreenOverlayProps> = ({ overlay, o
           className={`bw-cascade-popup bw-cascade-${overlay.type.toLowerCase()}`}
           style={{
             top: pop.top,
-            left: pop.left,
+            // Card width plus a margin: stays on screen however narrow the window is
+            left: `min(${pop.left}, 100% - 317px)`,
             animationDelay: `${idx * 65}ms`,
           }}
         >

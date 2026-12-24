@@ -1,412 +1,375 @@
-import React, { useEffect, useRef } from 'react';
-import * as THREE from 'three';
+import React, { useEffect, useMemo, useRef } from 'react';
+import {
+  arcPoint,
+  GEO_NODES,
+  GeoNode,
+  geoToVec,
+  locateTarget,
+  orbitFraction,
+  orbitPoint,
+  ROUTES,
+  Route,
+  routeKm,
+  routeRttMs,
+  SATELLITES,
+  STOPS,
+} from '../../data/globeRoutes';
+import { drawFallbackGlobe } from '../../fx/globeFallback';
+import { createGlobeScene, GlobeScene } from '../../fx/globeScene';
+import { GlobeView } from '../../fx/globeView';
+import { CanvasFrame, useCanvasLoop } from '../../fx/useCanvasLoop';
 import { ModuleSimulationState } from '../../types/console';
 
 interface GlobeModuleProps {
   state: ModuleSimulationState['globe'];
 }
 
-interface GeoNode {
-  id: string;
-  label: string;
-  lat: number;
-  lon: number;
-  color: string;
+const FONT = '"JetBrains Mono", ui-monospace, Menlo, monospace';
+const HOVER_RADIUS = 16;
+
+const formatGeo = (lat: number, lon: number) =>
+  `${Math.abs(lat).toFixed(2)}°${lat < 0 ? 'S' : 'N'} ${Math.abs(lon).toFixed(2)}°${lon < 0 ? 'W' : 'E'}`;
+
+/** Ticks around the planet that turn with it, like the bezel of an instrument */
+function drawBezel(ctx: CanvasRenderingContext2D, view: GlobeView) {
+  const r = view.radius * 1.235;
+  if (view.radius < 90) return;
+  ctx.lineWidth = 1;
+  ctx.strokeStyle = 'rgba(0, 240, 255, 0.10)';
+  ctx.beginPath();
+  ctx.arc(view.cx, view.cy, r, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.strokeStyle = 'rgba(0, 240, 255, 0.34)';
+  ctx.beginPath();
+  for (let deg = 0; deg < 360; deg += 5) {
+    const a = (deg * Math.PI) / 180 + view.yaw;
+    const long = deg % 30 === 0;
+    const r2 = r + (long ? 6 : 3);
+    ctx.moveTo(view.cx + Math.cos(a) * r, view.cy + Math.sin(a) * r);
+    ctx.lineTo(view.cx + Math.cos(a) * r2, view.cy + Math.sin(a) * r2);
+  }
+  ctx.stroke();
 }
 
-const NODES: Record<string, GeoNode> = {
-  tokyo: { id: 'tokyo', label: 'TOKYO [HQ-GW]', lat: 35.68, lon: 139.76, color: '#00f0ff' },
-  singapore: { id: 'singapore', label: 'SG-RELAY', lat: 1.35, lon: 103.82, color: '#00f0ff' },
-  cayman: { id: 'cayman', label: 'CAYMAN-FIN', lat: 19.31, lon: -81.25, color: '#ffb020' },
-  balkan: { id: 'balkan', label: 'BALKAN-CLEARING', lat: 42.7, lon: 23.32, color: '#ff2a4b' },
-  ulaanbaatar: { id: 'ulaanbaatar', label: 'STEPPE-IXP', lat: 47.92, lon: 106.91, color: '#ffb020' },
-  almaty: { id: 'almaty', label: 'ALMATY-TAP', lat: 43.22, lon: 76.85, color: '#00f0ff' },
-  sector09: { id: 'sector09', label: 'HQ9-SECTOR-09', lat: 44.85, lon: 93.5, color: '#ff2a4b' },
-  istanbul: { id: 'istanbul', label: 'IST-PROXY', lat: 41.01, lon: 28.97, color: '#00f0ff' },
-  baku: { id: 'baku', label: 'BAKU-GRID [HVT]', lat: 40.41, lon: 49.87, color: '#00ff88' },
-};
+function drawSatellites(ctx: CanvasRenderingContext2D, view: GlobeView, t: number, labels: boolean) {
+  SATELLITES.forEach((sat) => {
+    const at = orbitPoint(sat, orbitFraction(sat, t));
+    const p = view.project(at);
+    if (!p.visible) return;
+    const color = sat.imaging ? '0, 255, 136' : '127, 217, 255';
 
-const ARC_SETS: Record<ModuleSimulationState['globe']['activeArcSet'], Array<[string, string, string]>> = {
-  marubishi: [
-    ['tokyo', 'singapore', '#00f0ff'],
-    ['singapore', 'balkan', '#ffb020'],
-    ['tokyo', 'cayman', '#00f0ff'],
-    ['cayman', 'balkan', '#ff2a4b'],
-  ],
-  silent_night: [
-    ['tokyo', 'ulaanbaatar', '#00f0ff'],
-    ['almaty', 'ulaanbaatar', '#ffb020'],
-    ['balkan', 'almaty', '#ff2a4b'],
-  ],
-  hq9: [
-    ['tokyo', 'ulaanbaatar', '#00f0ff'],
-    ['ulaanbaatar', 'sector09', '#ff2a4b'],
-    ['almaty', 'sector09', '#ffb020'],
-  ],
-  baku: [
-    ['tokyo', 'istanbul', '#00f0ff'],
-    ['istanbul', 'baku', '#00ff88'],
-    ['almaty', 'baku', '#ffb020'],
-  ],
-};
+    if (sat.imaging) {
+      // Imaging footprint: a circle on the ground below the satellite
+      const up = at.map((c) => c / sat.radius);
+      const side = [up[2], 0, -up[0]];
+      const len = Math.hypot(side[0], side[2]) || 1;
+      const s = side.map((c) => c / len);
+      const f = [up[1] * s[2] - up[2] * s[1], up[2] * s[0] - up[0] * s[2], up[0] * s[1] - up[1] * s[0]];
+      ctx.beginPath();
+      let complete = true;
+      for (let k = 0; k <= 28; k++) {
+        const a = (k / 28) * Math.PI * 2;
+        const c = Math.cos(a) * 0.13;
+        const d = Math.sin(a) * 0.13;
+        const q = view.project([
+          up[0] + s[0] * c + f[0] * d,
+          up[1] + s[1] * c + f[1] * d,
+          up[2] + s[2] * c + f[2] * d,
+        ]);
+        complete = complete && q.visible;
+        if (k === 0) ctx.moveTo(q.x, q.y);
+        else ctx.lineTo(q.x, q.y);
+      }
+      if (complete) {
+        ctx.fillStyle = `rgba(${color}, 0.10)`;
+        ctx.fill();
+        ctx.strokeStyle = `rgba(${color}, 0.55)`;
+        ctx.setLineDash([3, 3]);
+        ctx.lineDashOffset = -t * 0.01;
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
+    }
 
-function latLonToVec3(lat: number, lon: number, radius: number): THREE.Vector3 {
-  const phi = (90 - lat) * (Math.PI / 180);
-  const theta = (lon + 180) * (Math.PI / 180);
-  return new THREE.Vector3(
-    -radius * Math.sin(phi) * Math.cos(theta),
-    radius * Math.cos(phi),
-    radius * Math.sin(phi) * Math.sin(theta)
-  );
-}
-
-// Approximate continental coordinate bands for recognizable point-cloud landmasses
-function generateContinentPoints(radius: number): Float32Array {
-  const boxes: Array<[number, number, number, number, number]> = [
-    // Eurasia
-    [32, 68, -10, 145, 380],
-    [10, 35, 68, 122, 160],
-    [15, 34, 35, 60, 80],
-    // Africa
-    [-34, 35, -16, 50, 210],
-    // North America
-    [18, 68, -135, -58, 240],
-    // South America
-    [-54, 12, -80, -35, 160],
-    // Australia
-    [-38, -12, 114, 153, 90],
-    // Japan / Archipelago accent
-    [31, 45, 130, 145, 45],
-  ];
-  const pts: number[] = [];
-  // Deterministic PRNG so continents don't flicker
-  let seed = 133742;
-  const rand = () => {
-    seed = (seed * 1664525 + 1013904223) % 4294967296;
-    return seed / 4294967296;
-  };
-
-  boxes.forEach(([latMin, latMax, lonMin, lonMax, count]) => {
-    for (let i = 0; i < count; i++) {
-      const lat = latMin + rand() * (latMax - latMin);
-      const lon = lonMin + rand() * (lonMax - lonMin);
-      const v = latLonToVec3(lat, lon, radius);
-      pts.push(v.x, v.y, v.z);
+    // Body and solar panels
+    ctx.fillStyle = `rgb(${color})`;
+    ctx.fillRect(p.x - 2, p.y - 2, 4, 4);
+    ctx.fillRect(p.x - 7, p.y - 1, 4, 2);
+    ctx.fillRect(p.x + 3, p.y - 1, 4, 2);
+    if (labels) {
+      ctx.fillStyle = `rgba(${color}, 0.85)`;
+      ctx.textAlign = 'left';
+      ctx.fillText(`${sat.name} ${sat.altitudeKm}km`, p.x + 10, p.y + 3);
     }
   });
-  return new Float32Array(pts);
+}
+
+interface Box {
+  left: number;
+  top: number;
+  right: number;
+  bottom: number;
+}
+
+const overlaps = (a: Box, b: Box) =>
+  a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+
+/** Leader line and label, pushed away from the middle of the planet, off everything in `taken` and never cut by the edge */
+function drawLabel(
+  { ctx, w, h }: CanvasFrame,
+  view: GlobeView,
+  node: GeoNode,
+  x: number,
+  y: number,
+  detail: string | null,
+  taken: Box[],
+  always: boolean
+) {
+  const width = Math.max(ctx.measureText(node.label).width, detail ? ctx.measureText(detail).width : 0) + 10;
+  const height = detail ? 24 : 14;
+  const outward = x >= view.cx ? 1 : -1;
+  const place = (side: number, row: number) => {
+    const left = side > 0 ? x + 16 : x - 16 - width;
+    const top = y - 24 + row * (height + 3);
+    return { side, box: { left, top, right: left + width, bottom: top + height } };
+  };
+  const spots = [0, 1, -1, 2].flatMap((row) => [place(outward, row), place(-outward, row)]);
+  const fitting = spots.filter(({ box }) => box.left > 2 && box.right < w - 2 && box.top > 2 && box.bottom < h - 2);
+  const spot = fitting.find((s) => !taken.some((b) => overlaps(b, s.box))) ?? (always ? fitting[0] : undefined);
+  if (!spot) return;
+  const { side, box } = spot;
+  taken.push(box);
+  const { left } = box;
+  const ex = x + side * 16;
+  const ey = box.top + 9;
+
+  ctx.strokeStyle = node.color;
+  ctx.globalAlpha = 0.7;
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(x + side * 4, y + Math.sign(ey - y) * 4);
+  ctx.lineTo(ex, ey);
+  ctx.stroke();
+  ctx.globalAlpha = 1;
+  ctx.fillStyle = 'rgba(3, 9, 16, 0.78)';
+  ctx.fillRect(left, ey - 9, width, height);
+  ctx.fillStyle = node.color;
+  ctx.fillRect(side > 0 ? left : left + width - 2, ey - 9, 2, height);
+  ctx.textAlign = 'left';
+  ctx.fillText(node.label, left + 6, ey + 1);
+  if (detail) {
+    ctx.fillStyle = 'rgba(160, 200, 220, 0.85)';
+    ctx.fillText(detail, left + 6, ey + 12);
+  }
+}
+
+function drawReticle(ctx: CanvasRenderingContext2D, x: number, y: number, t: number) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.strokeStyle = '#00ff88';
+  ctx.lineWidth = 1.5;
+  const breathe = 15 + Math.sin(t * 0.005) * 1.5;
+  ctx.rotate(t * 0.0006);
+  for (let k = 0; k < 4; k++) {
+    ctx.rotate(Math.PI / 2);
+    ctx.beginPath();
+    ctx.arc(0, 0, breathe, -0.5, 0.5);
+    ctx.stroke();
+  }
+  ctx.rotate(-t * 0.0006);
+  ctx.beginPath();
+  [[1, 0], [-1, 0], [0, 1], [0, -1]].forEach(([dx, dy]) => {
+    ctx.moveTo(dx * 21, dy * 21);
+    ctx.lineTo(dx * 28, dy * 28);
+  });
+  ctx.stroke();
+  ctx.restore();
 }
 
 export const GlobeModule: React.FC<GlobeModuleProps> = ({ state }) => {
-  const mountRef = useRef<HTMLDivElement | null>(null);
-  const fallbackCanvasRef = useRef<HTMLCanvasElement | null>(null);
-  const stateRef = useRef(state);
-  stateRef.current = state;
+  const { activeArcSet, lockedTarget, packetSurge } = state;
+  const routes = ROUTES[activeArcSet];
+  const target = useMemo(() => locateTarget(lockedTarget), [lockedTarget]);
+
+  const wrapRef = useRef<HTMLDivElement | null>(null);
+  const centerRef = useRef<HTMLSpanElement | null>(null);
+  const sceneRef = useRef<GlobeScene | null>(null);
+  const viewRef = useRef<GlobeView | null>(null);
+  viewRef.current ??= new GlobeView(STOPS[activeArcSet]);
+  const view = viewRef.current;
+  const hoveredRef = useRef<GeoNode | null>(null);
+  const panelRef = useRef<HTMLDivElement | null>(null);
+  const panelBox = useRef<Box>({ left: 0, top: 0, right: 0, bottom: 0 });
+
+  const draw = (frame: CanvasFrame) => {
+    const { ctx, w, h, t, dt, pointer } = frame;
+    view.update(t, dt, w, h);
+    ctx.clearRect(0, 0, w, h);
+    if (sceneRef.current) sceneRef.current.render(view, t, dt, packetSurge);
+    else drawFallbackGlobe(ctx, view, routes, t);
+
+    ctx.font = `500 9px ${FONT}`;
+    const labels = w > 300 && h > 190;
+    drawBezel(ctx, view);
+    drawSatellites(ctx, view, t, labels && w > 420);
+
+    const active = new Set(routes.flatMap((r) => [r.from, r.to]));
+    let hovered: GeoNode | null = null;
+    let nearest = HOVER_RADIUS;
+    const visible = [...active].flatMap((id) => {
+      const node = GEO_NODES[id];
+      const p = view.project(geoToVec(node, 1.008));
+      if (!p.visible) return [];
+      const distance = pointer.inside ? Math.hypot(pointer.x - p.x, pointer.y - p.y) : Infinity;
+      if (distance < nearest) {
+        nearest = distance;
+        hovered = node;
+      }
+      return [{ node, p }];
+    });
+    hoveredRef.current = hovered;
+    ctx.canvas.style.cursor = view.dragging ? 'grabbing' : hovered ? 'pointer' : 'grab';
+
+    if (target) {
+      const p = view.project(geoToVec(target, 1.008));
+      if (p.visible) drawReticle(ctx, p.x, p.y, t);
+    }
+    if (labels) {
+      const taken = [panelBox.current];
+      visible.forEach(({ node, p }) => {
+        const detail = node === hovered ? `${node.asn} // ${node.role}` : w > 560 ? formatGeo(node.lat, node.lon) : null;
+        drawLabel(frame, view, node, p.x, p.y, detail, taken, node === hovered);
+      });
+    }
+
+    if (Math.floor(t / 200) !== Math.floor((t - dt) / 200)) {
+      const { lat, lon } = view.center();
+      if (centerRef.current) centerRef.current.textContent = formatGeo(lat, lon);
+      const panel = panelRef.current;
+      if (panel) {
+        const { offsetLeft: left, offsetTop: top } = panel;
+        panelBox.current = { left, top, right: left + panel.offsetWidth, bottom: top + panel.offsetHeight };
+      }
+    }
+  };
+  const canvasRef = useCanvasLoop(draw);
 
   useEffect(() => {
-    const container = mountRef.current;
-    if (!container) return;
-
-    let renderer: THREE.WebGLRenderer | null = null;
-    let useFallback2D = false;
-
-    try {
-      renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
-      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-      container.appendChild(renderer.domElement);
-    } catch {
-      useFallback2D = true;
-    }
-
-    if (useFallback2D || !renderer) {
-      // High-precision 2D 3D-projected fallback if WebGL is disabled in headless browser
-      const canvas = fallbackCanvasRef.current;
-      if (!canvas) return;
-      canvas.style.display = 'block';
-      let raf = 0;
-      let rot = -1.8;
-
-      const drawFallback = () => {
-        const rect = container.getBoundingClientRect();
-        const dpr = window.devicePixelRatio || 1;
-        if (canvas.width !== Math.floor(rect.width * dpr) || canvas.height !== Math.floor(rect.height * dpr)) {
-          canvas.width = Math.max(100, Math.floor(rect.width * dpr));
-          canvas.height = Math.max(100, Math.floor(rect.height * dpr));
-        }
-        const ctx = canvas.getContext('2d');
-        if (ctx) {
-          ctx.save();
-          ctx.scale(dpr, dpr);
-          ctx.clearRect(0, 0, rect.width, rect.height);
-          const cx = rect.width / 2;
-          const cy = rect.height / 2;
-          const r = Math.min(cx, cy) * 0.72;
-
-          // Outer glow ring
-          ctx.strokeStyle = 'rgba(0, 240, 255, 0.35)';
-          ctx.lineWidth = 1.2;
-          ctx.beginPath();
-          ctx.arc(cx, cy, r, 0, Math.PI * 2);
-          ctx.stroke();
-
-          // Lat/Lon wireframe sphere
-          rot += 0.006;
-          ctx.strokeStyle = 'rgba(0, 240, 255, 0.14)';
-          ctx.lineWidth = 0.8;
-          for (let lon = -180; lon < 180; lon += 30) {
-            ctx.beginPath();
-            for (let lat = -90; lat <= 90; lat += 6) {
-              const v = latLonToVec3(lat, lon + (rot * 180) / Math.PI, r);
-              if (lat === -90) ctx.moveTo(cx + v.x, cy - v.y);
-              else ctx.lineTo(cx + v.x, cy - v.y);
-            }
-            ctx.stroke();
-          }
-          ctx.restore();
-        }
-        raf = requestAnimationFrame(drawFallback);
-      };
-      raf = requestAnimationFrame(drawFallback);
-      return () => cancelAnimationFrame(raf);
-    }
-
-    const scene = new THREE.Scene();
-    const camera = new THREE.PerspectiveCamera(42, 1, 0.1, 100);
-    camera.position.set(0, 0.45, 3.35);
-    camera.lookAt(0, 0, 0);
-
-    const globeGroup = new THREE.Group();
-    // Initial rotation facing Asia / Eurasia
-    globeGroup.rotation.y = -2.15;
-    globeGroup.rotation.x = 0.22;
-    scene.add(globeGroup);
-
-    const RADIUS = 1.08;
-
-    // 1. Dark inner core sphere to occlude back-facing lines slightly
-    const coreGeo = new THREE.SphereGeometry(RADIUS * 0.985, 36, 36);
-    const coreMat = new THREE.MeshBasicMaterial({
-      color: 0x040a12,
-      transparent: true,
-      opacity: 0.86,
-    });
-    globeGroup.add(new THREE.Mesh(coreGeo, coreMat));
-
-    // 2. Wireframe Latitude & Longitude Graticule
-    const wireMat = new THREE.LineBasicMaterial({
-      color: 0x00d8ff,
-      transparent: true,
-      opacity: 0.17,
-    });
-    for (let lat = -60; lat <= 60; lat += 20) {
-      const pts: THREE.Vector3[] = [];
-      for (let lon = -180; lon <= 180; lon += 5) {
-        pts.push(latLonToVec3(lat, lon, RADIUS));
-      }
-      const geo = new THREE.BufferGeometry().setFromPoints(pts);
-      globeGroup.add(new THREE.Line(geo, wireMat));
-    }
-    for (let lon = -180; lon < 180; lon += 20) {
-      const pts: THREE.Vector3[] = [];
-      for (let lat = -80; lat <= 80; lat += 5) {
-        pts.push(latLonToVec3(lat, lon, RADIUS));
-      }
-      const geo = new THREE.BufferGeometry().setFromPoints(pts);
-      globeGroup.add(new THREE.Line(geo, wireMat));
-    }
-
-    // 3. Continental point cloud
-    const contGeo = new THREE.BufferGeometry();
-    contGeo.setAttribute('position', new THREE.BufferAttribute(generateContinentPoints(RADIUS * 1.004), 3));
-    const contMat = new THREE.PointsMaterial({
-      color: 0x38f6ff,
-      size: 0.02,
-      transparent: true,
-      opacity: 0.65,
-    });
-    globeGroup.add(new THREE.Points(contGeo, contMat));
-
-    // 4. Outer orbital ring
-    const ringPts: THREE.Vector3[] = [];
-    for (let a = 0; a <= 360; a += 3) {
-      const rad = (a * Math.PI) / 180;
-      ringPts.push(new THREE.Vector3(Math.cos(rad) * RADIUS * 1.18, 0, Math.sin(rad) * RADIUS * 1.18));
-    }
-    const ringGeo = new THREE.BufferGeometry().setFromPoints(ringPts);
-    const ringLine = new THREE.Line(
-      ringGeo,
-      new THREE.LineBasicMaterial({ color: 0x00f0ff, transparent: true, opacity: 0.25 })
-    );
-    ringLine.rotation.x = 0.55;
-    ringLine.rotation.z = -0.25;
-    scene.add(ringLine);
-
-    // 5. Tactical Nodes
-    Object.values(NODES).forEach((node) => {
-      const pos = latLonToVec3(node.lat, node.lon, RADIUS * 1.012);
-      const dotGeo = new THREE.SphereGeometry(0.024, 12, 12);
-      const dotMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(node.color) });
-      const dot = new THREE.Mesh(dotGeo, dotMat);
-      dot.position.copy(pos);
-      globeGroup.add(dot);
-    });
-
-    // 6. Dynamic Arcs Group
-    const arcsGroup = new THREE.Group();
-    globeGroup.add(arcsGroup);
-
-    let currentArcKey: ModuleSimulationState['globe']['activeArcSet'] = stateRef.current.activeArcSet;
-    let pulseMeshes: Array<{ mesh: THREE.Mesh; curve: THREE.QuadraticBezierCurve3; speed: number; t: number }> = [];
-
-    const rebuildArcs = (arcSetKey: ModuleSimulationState['globe']['activeArcSet']) => {
-      while (arcsGroup.children.length > 0) {
-        arcsGroup.remove(arcsGroup.children[0]);
-      }
-      pulseMeshes = [];
-      const pairs = ARC_SETS[arcSetKey] || ARC_SETS.marubishi;
-
-      pairs.forEach(([fromId, toId, hexColor], idx) => {
-        const from = NODES[fromId];
-        const to = NODES[toId];
-        if (!from || !to) return;
-
-        const vStart = latLonToVec3(from.lat, from.lon, RADIUS * 1.012);
-        const vEnd = latLonToVec3(to.lat, to.lon, RADIUS * 1.012);
-        const dist = vStart.distanceTo(vEnd);
-        const vMid = vStart.clone().add(vEnd).multiplyScalar(0.5).normalize().multiplyScalar(RADIUS + dist * 0.36);
-
-        const curve = new THREE.QuadraticBezierCurve3(vStart, vMid, vEnd);
-        const points = curve.getPoints(44);
-        const arcGeo = new THREE.BufferGeometry().setFromPoints(points);
-        const arcMat = new THREE.LineBasicMaterial({
-          color: new THREE.Color(hexColor),
-          transparent: true,
-          opacity: 0.85,
-        });
-        arcsGroup.add(new THREE.Line(arcGeo, arcMat));
-
-        // Traveling packet pulse sphere along great-circle arc
-        const pulseGeo = new THREE.SphereGeometry(0.022, 10, 10);
-        const pulseMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
-        const pulseMesh = new THREE.Mesh(pulseGeo, pulseMat);
-        arcsGroup.add(pulseMesh);
-        pulseMeshes.push({
-          mesh: pulseMesh,
-          curve,
-          speed: 0.006 + idx * 0.0018,
-          t: (idx * 0.27) % 1,
-        });
-      });
-    };
-
-    rebuildArcs(stateRef.current.activeArcSet);
-    currentArcKey = stateRef.current.activeArcSet;
-
-    // Interactive drag to rotate globe
-    let isDragging = false;
-    let prevX = 0;
-    let prevY = 0;
-    const domEl = renderer.domElement;
-
-    const onDown = (e: PointerEvent) => {
-      isDragging = true;
-      prevX = e.clientX;
-      prevY = e.clientY;
-    };
-    const onMove = (e: PointerEvent) => {
-      if (!isDragging) return;
-      const dx = e.clientX - prevX;
-      const dy = e.clientY - prevY;
-      prevX = e.clientX;
-      prevY = e.clientY;
-      globeGroup.rotation.y += dx * 0.007;
-      globeGroup.rotation.x = Math.max(-0.9, Math.min(0.9, globeGroup.rotation.x + dy * 0.005));
-    };
-    const onUp = () => {
-      isDragging = false;
-    };
-
-    domEl.addEventListener('pointerdown', onDown);
-    window.addEventListener('pointermove', onMove);
-    window.addEventListener('pointerup', onUp);
-
-    const updateSize = () => {
-      if (!container || !renderer) return;
-      const w = Math.max(120, container.clientWidth);
-      const h = Math.max(120, container.clientHeight);
-      renderer.setSize(w, h);
-      camera.aspect = w / h;
-      camera.updateProjectionMatrix();
-    };
-    updateSize();
-
-    const ro = new ResizeObserver(updateSize);
-    ro.observe(container);
-
-    let rafId = 0;
-    const animate = () => {
-      if (currentArcKey !== stateRef.current.activeArcSet) {
-        currentArcKey = stateRef.current.activeArcSet;
-        rebuildArcs(currentArcKey);
-      }
-
-      if (!isDragging) {
-        globeGroup.rotation.y += stateRef.current.packetSurge ? 0.0045 : 0.0024;
-      }
-      ringLine.rotation.y -= 0.002;
-
-      const mult = stateRef.current.packetSurge ? 1.65 : 1.0;
-      pulseMeshes.forEach((p) => {
-        p.t = (p.t + p.speed * mult) % 1;
-        const pos = p.curve.getPoint(p.t);
-        p.mesh.position.copy(pos);
-      });
-
-      renderer?.render(scene, camera);
-      rafId = requestAnimationFrame(animate);
-    };
-    rafId = requestAnimationFrame(animate);
-
+    if (!wrapRef.current) return;
+    sceneRef.current = createGlobeScene(wrapRef.current);
     return () => {
-      cancelAnimationFrame(rafId);
-      ro.disconnect();
-      domEl.removeEventListener('pointerdown', onDown);
-      window.removeEventListener('pointermove', onMove);
-      window.removeEventListener('pointerup', onUp);
-      renderer?.dispose();
-      if (renderer?.domElement && renderer.domElement.parentNode === container) {
-        container.removeChild(renderer.domElement);
-      }
+      sceneRef.current?.dispose();
+      sceneRef.current = null;
     };
   }, []);
 
-  const arcs = ARC_SETS[state.activeArcSet] || ARC_SETS.marubishi;
+  useEffect(() => {
+    view.setStops(STOPS[activeArcSet]);
+    sceneRef.current?.setRoutes(ROUTES[activeArcSet]);
+  }, [activeArcSet, view]);
+
+  // Every command that touches the globe sends a shock wave out from where it hit
+  useEffect(() => {
+    view.setLock(target);
+    const last = ROUTES[activeArcSet][ROUTES[activeArcSet].length - 1];
+    sceneRef.current?.ping(geoToVec(target ?? GEO_NODES[last.to]));
+  }, [state, activeArcSet, target, view]);
+
+  // Drag to spin (it keeps its momentum), wheel or pinch to zoom, click a node to look at it
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    let last = { x: 0, y: 0, at: 0 };
+    let travelled = 0;
+
+    const onDown = (e: PointerEvent) => {
+      if (e.button !== 0) return;
+      canvas.setPointerCapture(e.pointerId);
+      view.dragging = true;
+      travelled = 0;
+      last = { x: e.clientX, y: e.clientY, at: e.timeStamp };
+    };
+    const onMove = (e: PointerEvent) => {
+      if (!view.dragging) return;
+      const dx = e.clientX - last.x;
+      const dy = e.clientY - last.y;
+      travelled += Math.abs(dx) + Math.abs(dy);
+      view.dragBy(dx, dy, e.timeStamp - last.at);
+      last = { x: e.clientX, y: e.clientY, at: e.timeStamp };
+    };
+    const onUp = () => {
+      if (!view.dragging) return;
+      view.release(performance.now());
+      if (travelled < 4 && hoveredRef.current) {
+        view.glance(hoveredRef.current, 1.7, performance.now());
+        sceneRef.current?.ping(geoToVec(hoveredRef.current));
+      }
+    };
+    const onWheel = (e: WheelEvent) => {
+      e.preventDefault();
+      view.zoomBy(Math.exp(-e.deltaY * (e.ctrlKey ? 0.012 : 0.0022)), performance.now());
+    };
+    canvas.addEventListener('pointerdown', onDown);
+    canvas.addEventListener('pointermove', onMove);
+    canvas.addEventListener('pointerup', onUp);
+    canvas.addEventListener('pointercancel', onUp);
+    canvas.addEventListener('wheel', onWheel, { passive: false });
+    return () => {
+      canvas.removeEventListener('pointerdown', onDown);
+      canvas.removeEventListener('pointermove', onMove);
+      canvas.removeEventListener('pointerup', onUp);
+      canvas.removeEventListener('pointercancel', onUp);
+      canvas.removeEventListener('wheel', onWheel);
+    };
+  }, [canvasRef, view]);
+
+  const lookAlong = (route: Route) => {
+    const [x, y, z] = arcPoint(geoToVec(GEO_NODES[route.from]), geoToVec(GEO_NODES[route.to]), 0.5);
+    const lat = (Math.asin(y / Math.hypot(x, y, z)) * 180) / Math.PI;
+    view.glance({ lat, lon: (Math.atan2(-z, x) * 180) / Math.PI }, 1.15, performance.now());
+  };
+
+  const totalKm = routes.reduce((sum, r) => sum + routeKm(r), 0);
+  const totalRtt = routes.reduce((sum, r) => sum + routeRttMs(r), 0);
 
   return (
     <div className="bw-mod-globe">
-      <div className="bw-globe-canvas-wrap" ref={mountRef}>
-        <canvas ref={fallbackCanvasRef} style={{ display: 'none', width: '100%', height: '100%' }} />
+      <div className="bw-globe-canvas-wrap" ref={wrapRef}>
+        <canvas ref={canvasRef} className="bw-globe-overlay" />
       </div>
 
-      {/* HUD Overlays */}
-      <div className="bw-globe-hud-tl">
-        <div className="bw-hud-tag">ROUTING TOPOLOGY // {state.activeArcSet.toUpperCase()}</div>
-        {arcs.map(([from, to], i) => (
-          <div key={`${from}-${to}-${i}`} className="bw-globe-route-row">
+      <div className="bw-globe-hud-tl" ref={panelRef}>
+        <div className="bw-hud-tag">ROUTING TOPOLOGY // {activeArcSet.toUpperCase()}</div>
+        {routes.map((route, i) => (
+          <button
+            key={`${route.from}-${route.to}`}
+            type="button"
+            className="bw-globe-route-row"
+            style={{ '--route': route.color } as React.CSSProperties}
+            onPointerEnter={() => sceneRef.current?.setHighlight(i)}
+            onPointerLeave={() => sceneRef.current?.setHighlight(-1)}
+            onClick={() => lookAlong(route)}
+          >
             <span className="bw-route-hop">HOP-0{i + 1}</span>
-            <span>{NODES[from]?.label.split(' ')[0]}</span>
+            <span>{GEO_NODES[route.from].label}</span>
             <span className="bw-route-arrow">➔</span>
-            <span className="bw-route-dst">{NODES[to]?.label}</span>
-          </div>
+            <span className="bw-route-dst">{GEO_NODES[route.to].label}</span>
+            <span className="bw-route-rtt">{routeRttMs(route).toFixed(0)}ms</span>
+          </button>
         ))}
       </div>
 
       <div className="bw-globe-hud-br">
-        <div>ONION CIRCUIT: 4-HOP TLS1.3 / WG</div>
-        <div>JITTER: 1.42ms • MTU 1420</div>
-        {state.lockedTarget && (
-          <div className="bw-globe-target-lock">TARGET LOCK: {state.lockedTarget}</div>
-        )}
+        <div>
+          CIRCUIT: {routes.length}-HOP WG / TLS 1.3 • MTU 1420
+        </div>
+        <div>
+          PATH {Math.round(totalKm).toLocaleString('en-US')} km • RTT {totalRtt.toFixed(0)} ms
+        </div>
+        <div>
+          VIEW <span ref={centerRef} className="bw-txt-cyan" />
+        </div>
+        {lockedTarget && <div className="bw-globe-target-lock">TARGET LOCK: {lockedTarget}</div>}
       </div>
     </div>
   );

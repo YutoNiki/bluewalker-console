@@ -1,3 +1,4 @@
+import { WORKSPACE_TOP } from '../layout/layoutEngine';
 import { WindowId, WindowState } from '../types/console';
 
 export const createInitialWindows = (
@@ -8,7 +9,7 @@ export const createInitialWindows = (
   const safeW = Math.max(vw, 1024);
   const safeH = Math.max(vh, 680);
 
-  const topOffset = 54;
+  const topOffset = WORKSPACE_TOP + 8;
   const usableH = safeH - topOffset - 74;
 
   // Keep Terminal clear in top-left quadrant while staggering all 10 GUI popups cleanly around the workspace
