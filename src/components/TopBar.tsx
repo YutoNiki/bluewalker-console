@@ -14,6 +14,7 @@ import {
   ShieldCheck,
   Volume2,
   VolumeX,
+  Waves,
   Zap,
 } from 'lucide-react';
 import { SCENARIOS } from '../data/scenarios';
@@ -22,12 +23,14 @@ import { LayoutMode, OverlayStyle, Scenario } from '../types/console';
 interface TopBarProps {
   activeScenario: Scenario;
   muted: boolean;
+  ambience: boolean;
   layoutMode: LayoutMode;
   onOpenLauncher: () => void;
   onSelectScenario: (id: Scenario['id']) => void;
   onTriggerTestOverlay: (style: OverlayStyle) => void;
   onSelectLayout: (mode: LayoutMode) => void;
   onToggleMute: () => void;
+  onToggleAmbience: () => void;
 }
 
 const FX_TESTS: Array<{
@@ -79,12 +82,14 @@ function toggleFullscreen() {
 export const TopBar: React.FC<TopBarProps> = memo(function TopBar({
   activeScenario,
   muted,
+  ambience,
   layoutMode,
   onOpenLauncher,
   onSelectScenario,
   onTriggerTestOverlay,
   onSelectLayout,
   onToggleMute,
+  onToggleAmbience,
 }) {
   const activeSlot = LAYOUTS.findIndex((l) => l.mode === layoutMode);
 
@@ -171,6 +176,18 @@ export const TopBar: React.FC<TopBarProps> = memo(function TopBar({
             </button>
           ))}
         </div>
+
+        <button
+          type="button"
+          data-testid="ambience-toggle-btn"
+          className={`bw-top-btn bw-top-btn-icon ${ambience && !muted ? '' : 'is-off'}`}
+          onClick={onToggleAmbience}
+          aria-pressed={ambience}
+          title={ambience ? 'Turn background ambience off' : 'Turn background ambience on'}
+          aria-label="Background ambience"
+        >
+          <Waves size={14} />
+        </button>
 
         <button
           type="button"

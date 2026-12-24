@@ -206,7 +206,7 @@ export const SatelliteModule: React.FC<SatelliteModuleProps> = ({
               type="button"
               className={`bw-mini-btn ${Math.abs(state.zoomLevel - z) < 0.3 ? 'is-active' : ''}`}
               onClick={() => {
-                soundEngine.playKeystroke(200);
+                soundEngine.playUiClick();
                 onZoomChange(z);
               }}
             >

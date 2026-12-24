@@ -84,7 +84,7 @@ export const LedgerModule: React.FC<LedgerModuleProps> = ({ state, onToggleTampe
           type="button"
           className="bw-mini-btn bw-btn-amber"
           onClick={() => {
-            soundEngine.playCommandExec();
+            soundEngine.playUiClick();
             onToggleTamper();
           }}
         >

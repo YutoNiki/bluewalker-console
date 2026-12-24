@@ -37,8 +37,9 @@ import {
   getScenarioCommandAtStep,
   SCENARIOS,
 } from './data/scenarios';
+import { traceLevel } from './data/traceLevel';
 import { dataLink } from './fx/dataLink';
-import { isVisible, WORKSPACE_TOP } from './layout/layoutEngine';
+import { isVisible, Rect, WORKSPACE_TOP } from './layout/layoutEngine';
 import { LAYOUT_MODES, useWindowManager } from './layout/useWindowManager';
 import {
   HudNotification,
@@ -88,6 +89,9 @@ function isTextEntry(target: EventTarget | null): boolean {
   return target instanceof HTMLTextAreaElement;
 }
 
+/** Stereo position (-0.8 .. 0.8) of something on screen */
+const screenPan = (r: Rect) => (((r.x + r.width / 2) / window.innerWidth) * 2 - 1) * 0.8;
+
 function createBannerHistory(scenario: Scenario): TerminalHistoryEntry[] {
   const stamp = Date.now();
   return [
@@ -116,6 +120,7 @@ export const App: React.FC = () => {
   const [launcherOpen, setLauncherOpen] = useState<boolean>(true);
   const [hasLaunchedOnce, setHasLaunchedOnce] = useState<boolean>(false);
   const [muted, setMuted] = useState<boolean>(false);
+  const [ambience, setAmbience] = useState<boolean>(() => soundEngine.isAmbienceOn());
 
   const activeScenario = useMemo(
     () => SCENARIOS.find((s) => s.id === scenarioId) || SCENARIOS[0],
@@ -204,6 +209,7 @@ export const App: React.FC = () => {
       setLauncherOpen(false);
       setHasLaunchedOnce(true);
       soundEngine.playWindowOpen();
+      soundEngine.startAmbience();
 
       if (document.activeElement instanceof HTMLElement) {
         document.activeElement.blur();
@@ -295,16 +301,21 @@ export const App: React.FC = () => {
       const linked = new Set([...toOpen, ...(cmd.effect.pulseWindows ?? [])]);
       const current = wm.peek();
       const planned = wm.planPopups(toOpen);
+      const targets = [...linked]
+        .filter((id) => id !== 'terminal' && isVisible(planned[id]))
+        .map((id) => {
+          const { x, y, width, height, accent, title } = planned[id];
+          return { rect: { x, y, width, height }, accent, title, isNew: !isVisible(current[id]) };
+        });
       dataLink.launch(
         { x: cursor.left + cursor.width / 2, y: cursor.top + cursor.height / 2 },
-        [...linked]
-          .filter((id) => id !== 'terminal' && isVisible(planned[id]))
-          .map((id) => {
-            const { x, y, width, height, accent, title } = planned[id];
-            return { rect: { x, y, width, height }, accent, title, isNew: !isVisible(current[id]) };
-          }),
+        targets,
         cmd.command,
         travelMs
+      );
+      soundEngine.playDataLink(
+        targets.map((t) => screenPan(t.rect)),
+        travelMs / 1000
       );
     },
     [wm]
@@ -358,9 +369,15 @@ export const App: React.FC = () => {
       const toPulse = cmd.effect.pulseWindows || toOpen;
 
       if (toOpen.length > 0 || toPulse.length > 0) {
-        soundEngine.playWindowOpen();
         wm.openPopups(toOpen, toPulse);
+        const landed = wm.peek();
+        soundEngine.playWindowOpen(
+          [...new Set([...toOpen, ...toPulse])]
+            .filter((id) => isVisible(landed[id]))
+            .map((id) => screenPan(landed[id]))
+        );
       }
+      soundEngine.playPhaseAdvance(stepIndex);
 
       if (cmd.effect.overlay) {
         const ov = cmd.effect.overlay;
@@ -393,7 +410,7 @@ export const App: React.FC = () => {
   const handleSelectLayout = useCallback(
     (mode: LayoutMode) => {
       wm.setMode(mode);
-      soundEngine.playWindowOpen();
+      soundEngine.playLayoutShift();
     },
     [wm]
   );
@@ -461,7 +478,7 @@ export const App: React.FC = () => {
 
       // STRICT 1 KEY = 1 CHARACTER PROGRESSION
       const currentCmd = getScenarioCommandAtStep(activeScenario, stepIndex);
-      soundEngine.playKeystroke();
+      soundEngine.playKeystroke(e.code);
       setTypedCount((prev) => Math.min(currentCmd.command.length, prev + 1));
     };
 
@@ -481,12 +498,21 @@ export const App: React.FC = () => {
   ]);
 
   const handleToggleMute = useCallback(() => {
-    setMuted((prev) => {
-      const next = !prev;
-      soundEngine.setMuted(next);
-      return next;
-    });
+    const next = !soundEngine.isMuted();
+    soundEngine.setMuted(next);
+    setMuted(next);
   }, []);
+
+  const handleToggleAmbience = useCallback(() => {
+    const next = !soundEngine.isAmbienceOn();
+    soundEngine.setAmbience(next);
+    setAmbience(next);
+  }, []);
+
+  // The drone tightens with the trace meter
+  useEffect(() => {
+    soundEngine.setTension(traceLevel(activeScenario, stepIndex) / 100);
+  }, [activeScenario, stepIndex]);
 
   const patchSim = useCallback(
     <K extends keyof ModuleSimulationState>(key: K, change: Partial<ModuleSimulationState[K]>) =>
@@ -521,7 +547,7 @@ export const App: React.FC = () => {
           state={simState.cctv}
           onSelectChannel={(selectedChannel) => patchSim('cctv', { selectedChannel })}
           onToggleLoop={() => {
-            soundEngine.playCommandExec();
+            soundEngine.playUiClick();
             patchSim('cctv', { loopInjected: !simState.cctv.loopInjected });
           }}
         />
@@ -542,7 +568,7 @@ export const App: React.FC = () => {
         <RadarModule
           state={simState.radar}
           onChangeMode={(mode) => {
-            soundEngine.playCommandExec();
+            soundEngine.playUiClick();
             patchSim('radar', {
               mode,
               threatCount: mode === 'DRFM_JAMMING' ? 24 : mode === 'MASTER_OVERRIDE' ? 2 : 7,
@@ -624,16 +650,38 @@ export const App: React.FC = () => {
   const handleMinimize = useCallback(
     (id: WindowId) => {
       zoomToDock(id, 'in');
+      soundEngine.playWindowClose(screenPan(wm.peek()[id]));
       wm.minimize(id);
     },
     [wm, zoomToDock]
+  );
+
+  const handleClose = useCallback(
+    (id: WindowId) => {
+      soundEngine.playWindowClose(screenPan(wm.peek()[id]));
+      wm.close(id);
+    },
+    [wm]
+  );
+
+  const handleToggleStage = useCallback(
+    (id: WindowId) => {
+      if (id !== 'terminal') soundEngine.playLayoutShift();
+      wm.toggleStage(id);
+    },
+    [wm]
   );
 
   const handleSummon = useCallback(
     (id: WindowId) => {
       const wasHidden = !isVisible(wm.peek()[id]);
       wm.summon(id);
-      if (wasHidden) zoomToDock(id, 'out');
+      if (wasHidden) {
+        zoomToDock(id, 'out');
+        soundEngine.playWindowOpen([screenPan(wm.peek()[id])]);
+      } else {
+        soundEngine.playUiClick();
+      }
     },
     [wm, zoomToDock]
   );
@@ -668,12 +716,14 @@ export const App: React.FC = () => {
       <TopBar
         activeScenario={activeScenario}
         muted={muted}
+        ambience={ambience}
         layoutMode={desk.mode}
         onOpenLauncher={openLauncher}
         onSelectScenario={initializeScenario}
         onTriggerTestOverlay={handleTestOverlay}
         onSelectLayout={handleSelectLayout}
         onToggleMute={handleToggleMute}
+        onToggleAmbience={handleToggleAmbience}
       />
 
       <KillChainBar
@@ -698,11 +748,11 @@ export const App: React.FC = () => {
             badge={id === 'terminal' ? phaseBadge : undefined}
             autoLayout={desk.mode !== 'free'}
             onFocus={wm.focus}
-            onClose={wm.close}
+            onClose={handleClose}
             onMinimize={handleMinimize}
             onMove={wm.move}
             onResize={wm.resize}
-            onToggleStage={wm.toggleStage}
+            onToggleStage={handleToggleStage}
             onUnpin={wm.unpin}
           >
             {bodies[id]}
