@@ -137,7 +137,7 @@ export const VoiceModule: React.FC<VoiceModuleProps> = ({ state }) => {
                 <span className="bw-voice-spk">{line.speaker}</span>
                 <span className="bw-voice-lang">{line.lang}</span>
               </span>
-              <span className="bw-voice-txt">
+              <span>
                 {chars.slice(0, shownChars).join('')}
                 {!done && (
                   <span className="bw-voice-cipher">
