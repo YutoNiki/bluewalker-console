@@ -88,6 +88,7 @@ export function record(lines: Line[], callerA: string, callerB: string): Recordi
 export interface Voicing {
   /** 0..1 */
   level: number;
+  /** Hz; 0 while this side of the call is not speaking */
   pitch: number;
   formants: [number, number, number];
   hiss: number;

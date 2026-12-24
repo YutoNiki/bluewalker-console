@@ -249,7 +249,8 @@ function drawLabel(
   w: number,
   h: number
 ) {
-  const speaking = !!voicing && voicing.level > 0.2;
+  // The whole line, not each syllable: pauses between sounds would make the label flicker
+  const speaking = !!voicing && voicing.pitch > 0;
   // Level meter on the edge
   const level = voicing ? Math.min(1, voicing.level + voicing.hiss * 0.4) : 0.1;
   const cells = Math.max(4, Math.floor((h - 6) / 4));
@@ -281,9 +282,9 @@ function drawLabel(
 function drawVoiceprint(frame: CanvasFrame, tp: Tape, live: boolean, now: number, x: number, side: number) {
   const { ctx, h, t } = frame;
   const voices = [0, 1].map((ch) => (live && tp.recording ? voicingAt(tp.recording, ch as 0 | 1, now) : null));
-  const ch = (voices[1]?.level ?? 0) > (voices[0]?.level ?? 0) ? 1 : 0;
+  const ch = voices[1]?.pitch ? 1 : 0;
   const voicing = voices[ch];
-  const active = !!voicing && voicing.level + voicing.hiss > 0.1;
+  const active = !!voicing && voicing.pitch > 0;
   const rgb = active ? LANES[ch].rgb : '111, 147, 170';
   ctx.fillStyle = 'rgba(4, 10, 18, 0.92)';
   ctx.fillRect(x, 0, side, h);
