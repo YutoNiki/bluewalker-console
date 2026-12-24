@@ -4,7 +4,7 @@
 - **Title**: `BLUEWALKER // TACTICAL CYBER-OPERATIONS CONSOLE`
 - **Concept**: A cinematic OS-style floating-window web hacking simulator inspired by the hacker collective "BlueWalker" from the drama *VIVANT*, combining Hollywood-grade tactical GUI immersion with authentic real-world Linux / network / DB / GIS / SDR / AI inference CLI syntax.
 - **Visual Palette**:
-  - Obsidian (`#03060b`) + Glassmorphism (`backdrop-filter: blur()`) + Tactical corner brackets
+  - Obsidian (`#03060b`) + Dark glass panels + Tactical corner brackets. The glass is painted: do not use `backdrop-filter`. With 11 windows a live blur took more than half of the page's GPU time and, next to other busy apps, pushed 60 fps down to 27–48.
   - Accents: Cyan (`#00f0ff`), Electric Blue (`#1d7afc`), Amber (`#ffb020`), Crimson (`#ff2a4b`), Emerald (`#00ff88`)
   - Fonts: `JetBrains Mono`, `Share Tech Mono`, `Rajdhani`
 
@@ -32,6 +32,9 @@
 6. **60 fps with all 11 windows open**. See "Canvases" below before adding an animation.
 
 ## 3. Codebase Structure
+- `index.html`: Page head, including the card for shared links (`og:` lines, full addresses of the public site).
+- `public/`: Copied into the build unchanged: icons, `og-image.jpg` (link preview picture) and `_headers` (response headers for Cloudflare; not served itself).
+- `design/og-image.html`: Source of the link preview picture, drawn with the app's own globe. Not published. README.md has the export command.
 - `src/types/console.ts`: Core types (`WindowId` x11, `LayoutMode` x4, `OverlayStyle` x6, `ModuleSimulationState`, `Scenario`, `ScenarioCommand` with its `killChain` tag).
 - `src/App.tsx`: Root state, keystroke engine, command execution scheduler. Each window body is memoized on its own slice of the simulation state, so typing re-renders the shell and nothing else.
 - `src/layout/` (pure functions, no DOM, except the hook):
@@ -83,6 +86,7 @@
 - Dev server (binds localhost + LAN): `npm run dev` (http://localhost:5173/)
 - Typecheck & production build: `npm run build` (must finish without errors or warnings)
 - Publish to https://bluewalker.eucaly-labs.net (Cloudflare Workers): `npx wrangler deploy` (builds first; settings and domain in `wrangler.jsonc`). Undo with `npx wrangler rollback`, take the site down with `npx wrangler delete`.
+- `public/_headers` sends `no-transform` with the page, which keeps Cloudflare from adding its analytics script. Do not extend it to `/assets/*`: it also switches compression off.
 - After a change, check in the browser, at least with one mission up to LIVE-OPS:
   - one character per key, none on dismissing an overlay; no upcoming text anywhere in the DOM
   - overlays gone after 1.2–1.5 s, on any key and on a click

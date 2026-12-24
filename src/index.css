@@ -1,7 +1,7 @@
 :root {
   --bw-bg-obsidian: #03060b;
-  --bw-panel-bg: rgba(7, 13, 23, 0.84);
-  --bw-panel-bg-strong: rgba(5, 10, 18, 0.94);
+  /* Solid on purpose: a live blur behind 11 windows cut the frame rate by up to half on a busy GPU */
+  --bw-panel-bg: #070d17;
   --bw-cyan: #00f0ff;
   --bw-cyan-dim: rgba(0, 240, 255, 0.24);
   --bw-blue: #1d7afc;
@@ -132,7 +132,6 @@ body,
   padding: 0 12px;
   white-space: nowrap;
   background: linear-gradient(180deg, rgba(6, 13, 23, 0.94), rgba(4, 9, 16, 0.88));
-  backdrop-filter: blur(14px);
   border-bottom: 1px solid rgba(0, 240, 255, 0.22);
   box-shadow: 0 4px 24px rgba(0, 0, 0, 0.6);
 }
@@ -435,7 +434,6 @@ body,
   font-size: 10px;
   color: var(--bw-text-muted);
   background: linear-gradient(180deg, rgba(4, 9, 16, 0.86), rgba(4, 9, 16, 0.7));
-  backdrop-filter: blur(12px);
   border-bottom: 1px solid rgba(0, 240, 255, 0.12);
 }
 
@@ -664,7 +662,6 @@ body,
   display: flex;
   flex-direction: column;
   background: var(--bw-panel-bg);
-  backdrop-filter: blur(14px);
   border: 1px solid rgba(var(--acc-rgb), 0.24);
   box-shadow:
     0 16px 42px rgba(0, 0, 0, 0.72),
@@ -681,10 +678,7 @@ body,
     0 0 22px rgba(var(--acc-rgb), 0.16);
 }
 
-/* While a pointer gesture runs, spend nothing on glass */
 .bw-window.is-manipulating {
-  backdrop-filter: none;
-  background: var(--bw-panel-bg-strong);
   transition: none;
 }
 
@@ -1197,8 +1191,7 @@ body,
   max-width: 98vw;
   overflow-x: auto;
   scrollbar-width: none;
-  background: rgba(5, 11, 20, 0.88);
-  backdrop-filter: blur(16px);
+  background: #050b14;
   border: 1px solid rgba(0, 240, 255, 0.28);
   padding: 5px 7px;
   box-shadow: 0 10px 32px rgba(0, 0, 0, 0.78);
@@ -2003,8 +1996,7 @@ body,
   align-items: center;
   justify-content: center;
   padding: 20px;
-  background: rgba(2, 6, 12, 0.86);
-  backdrop-filter: blur(18px);
+  background: #02060c;
 }
 
 .bw-launcher-panel {
@@ -2427,8 +2419,7 @@ body,
   min-width: 240px;
   max-width: 310px;
   padding: 7px 11px;
-  background: rgba(5, 11, 20, 0.92);
-  backdrop-filter: blur(12px);
+  background: #050b14;
   border: 1px solid rgba(0, 240, 255, 0.45);
   border-left: 3px solid var(--bw-cyan);
   box-shadow: 0 10px 26px rgba(0, 0, 0, 0.75);

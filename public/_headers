@@ -1,0 +1,4 @@
+# Cloudflare adds its analytics script to every page it may change. "no-transform" keeps the page as it is.
+# Only for the page itself: the same word also turns compression off, which the scripts and styles need.
+/
+  Cache-Control: public, max-age=0, must-revalidate, no-transform

@@ -83,7 +83,25 @@ npx wrangler rollback
 npx wrangler delete
 ```
 
+アクセス解析のスクリプトは読み込みません。Cloudflare が自動で差し込むのを `public/_headers` で止めています。このサイトだけの設定で、同じドメインの他のサイトには影響しません。
+
 誰でも見られるページなので、シナリオに実在の IP アドレス・電話番号・銀行コードを書かないでください。文書用の範囲（`192.0.2.0/24`、`198.51.100.0/24`、`203.0.113.0/24`、`AS64496`〜`AS64511`）を使います。
+
+## リンクのプレビューとアイコン
+
+リンクを貼ったときに出る題名・説明文・画像は、`index.html` の `og:` の行で決めています。画像は `public/og-image.jpg`（1200×630）、アイコンは `public/` の `favicon.svg`・`favicon.ico`・`apple-touch-icon.png` です。
+
+画像の文言やデザインは `design/og-image.html` で変えます。`npm run dev` を動かしたまま、次の2つで書き出します（Mac の場合）:
+
+```bash
+"/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --headless --user-data-dir="$(mktemp -d)" --window-size=600,315 --force-device-scale-factor=2 --hide-scrollbars --virtual-time-budget=10000 --screenshot=/tmp/og-image.png http://localhost:5173/design/og-image.html
+```
+
+```bash
+sips -s format jpeg -s formatOptions 88 /tmp/og-image.png --out public/og-image.jpg
+```
+
+SNS やチャットは画像を URL で覚えています。差し替えるときは `og-image-2.jpg` のように名前を変え、`index.html` の `og:image` も同じ名前にします。
 
 ## 元に戻す
 
