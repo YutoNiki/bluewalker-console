@@ -1,3 +1,4 @@
+import { record } from '../fx/speech';
 import { ModuleSimulationState, Scenario, ScenarioCommand } from '../types/console';
 
 export const createInitialSimState = (scenarioId: Scenario['id']): ModuleSimulationState => ({
@@ -1234,9 +1235,59 @@ const REVISITS: Array<Pick<ModuleSimulationState['satellite'], 'targetLabel' | '
 ];
 const SENSORS = ['THERMAL_IR', 'SAR_SYNTHETIC', 'OPTICAL_KH11'] as const;
 
+// Calls the taps pick up in LIVE-OPS
+const CALLS: Array<Omit<ModuleSimulationState['voice'], 'interceptActive'>> = [
+  {
+    frequencyMhz: 'SIP/TLS 5061 // OPUS-48K',
+    callerA: 'TREASURY_EXT417',
+    callerB: 'AUDIT_DESK_EXT220',
+    decryptPct: 98,
+    transcriptLines: [
+      { lang: 'JA', speaker: 'EXT-417', text: '監査が動いた。承認ログを今夜中に確認したい。' },
+      { lang: 'JA', speaker: 'EXT-220', text: '署名も残高も一致しています。異常はありません。' },
+      { lang: 'SYS', speaker: 'WHISPER', text: '>> Audit found nothing: the re-signed digest was accepted.' },
+    ],
+  },
+  {
+    frequencyMhz: '391.275 MHz // TETRA PI/4-DQPSK',
+    callerA: 'CONVOY_SSI_77120',
+    callerB: 'CHECKPOINT_K4',
+    decryptPct: 97,
+    transcriptLines: [
+      { lang: 'TETRA', speaker: 'SSI-77120', text: '車列は第四検問を通過。先頭車両の燃料は残り三割。' },
+      { lang: 'TETRA', speaker: 'K4', text: '了解。給油は北へ四十キロ。以後は無線を封止せよ。' },
+      { lang: 'SYS', speaker: 'WHISPER', text: '>> Refuel stop 40 km north: next satellite pass re-tasked.' },
+    ],
+  },
+  {
+    frequencyMhz: '121.500 MHz // AM GUARD',
+    callerA: 'SECTOR_09_GCI',
+    callerB: 'MEDEVAC_31',
+    decryptPct: 95,
+    transcriptLines: [
+      { lang: 'VHF-AM', speaker: 'GCI', text: '正体不明機に告ぐ。ただちに針路二七〇へ変更せよ。' },
+      { lang: 'VHF-AM', speaker: 'MEDEVAC-31', text: 'こちら医療輸送機。応答装置が故障、患者を搬送中。' },
+      { lang: 'SYS', speaker: 'WHISPER', text: '>> GCI desk accepted the callsign. Corridor stays open.' },
+    ],
+  },
+  {
+    frequencyMhz: 'SIP/RTP PT=111 // OPUS-48K',
+    callerA: '+1-202-555-0142 [DESK]',
+    callerB: '+1-212-555-0188 [CLEARING]',
+    decryptPct: 96,
+    transcriptLines: [
+      { lang: 'EN', speaker: '+1-202', text: 'Funds are in. Split them across three accounts before midnight.' },
+      { lang: 'EN', speaker: '+1-212', text: 'Understood. The first tranche leaves in ten minutes.' },
+      { lang: 'SYS', speaker: 'WHISPER', text: '>> Three beneficiary accounts tagged for the next MT103 batch.' },
+    ],
+  },
+];
+const clock = (sec: number) => `00:00:${sec.toFixed(3).padStart(6, '0')}`;
+
 // Authentic POSIX / Linux / GIS / SDR Endless Live-Ops Commands after Phase 10!
-const ENDLESS_TEMPLATES: Array<(cycleNum: number) => ScenarioCommand> = [
-  (n) => ({
+// n counts every command of the mission, lap how often this template has come round before.
+const ENDLESS_TEMPLATES: Array<(n: number, lap: number) => ScenarioCommand> = [
+  (n, lap) => ({
     id: `endless-sat-${n}`,
     stepLabel: `LIVE-OPS #${n} // GDAL MULTI-SPECTRAL SAR ORTHO`,
     killChain: { tactic: 'RECON', technique: 'T1591.001' },
@@ -1259,25 +1310,25 @@ const ENDLESS_TEMPLATES: Array<(cycleNum: number) => ScenarioCommand> = [
       hudToasts: [{ tag: `GDAL-#${n}`, message: `ORTHO_${100 + n}.TIF PROCESSED`, accent: 'cyan' }],
       mutateState: (prev) => ({
         ...prev,
-        // The template comes round every 4th command: next site, next sensor
+        // Every lap: next site, next sensor
         satellite: {
-          ...REVISITS[Math.floor(n / 4) % REVISITS.length],
-          orbitMode: SENSORS[Math.floor(n / 4) % SENSORS.length],
-          zoomLevel: n % 8 < 4 ? 2.4 : 3.8,
+          ...REVISITS[lap % REVISITS.length],
+          orbitMode: SENSORS[lap % SENSORS.length],
+          zoomLevel: lap % 2 ? 3.8 : 2.4,
           scanning: true,
         },
         globe: { ...prev.globe, packetSurge: true },
       }),
     },
   }),
-  (n) => ({
+  (n, lap) => ({
     id: `endless-ew-${n}`,
     stepLabel: `LIVE-OPS #${n} // UHD RF WAVEFORM & SOCKETCAN DUMP`,
     killChain: { tactic: 'INHIBIT', technique: 'T0814' },
     prompt: 'root@bw-c2:~/live-ops#',
-    command: `uhd_siggen --freq 9.45e9 --rate 20e6 --gain ${36 + (n % 8)} --waveform noise & candump -n 3 vcan0,01F0:07FF`,
+    command: `uhd_siggen --freq 9.45e9 --rate 20e6 --gain ${36 + (lap % 8)} --waveform noise & candump -n 3 vcan0,01F0:07FF`,
     stdout: [
-      { text: `[INFO] [UHD] TX Carrier locked at 9450.0 MHz (20.0 Msps, Gain ${36 + (n % 8)} dB)`, level: 'info' },
+      { text: `[INFO] [UHD] TX Carrier locked at 9450.0 MHz (20.0 Msps, Gain ${36 + (lap % 8)} dB)`, level: 'info' },
       { text: `vcan0  1F4   [8]  ${(10 + n).toString(16).toUpperCase()} 4C 1A 04 01 B8 00 11`, level: 'highlight' },
     ],
     effect: {
@@ -1296,13 +1347,13 @@ const ENDLESS_TEMPLATES: Array<(cycleNum: number) => ScenarioCommand> = [
         ...prev,
         radar:
           prev.radar.mode === 'DRFM_JAMMING'
-            ? { ...prev.radar, mode: 'MASTER_OVERRIDE', threatCount: 1 + (n % 4) }
-            : { ...prev.radar, mode: 'DRFM_JAMMING', threatCount: 16 + (n % 12) },
+            ? { ...prev.radar, mode: 'MASTER_OVERRIDE', threatCount: 1 + (lap % 4) }
+            : { ...prev.radar, mode: 'DRFM_JAMMING', threatCount: 16 + ((lap * 5) % 12) },
         packets: { ...prev.packets, exploitActive: true, injectedBytes: prev.packets.injectedBytes + 16384 },
       }),
     },
   }),
-  (n) => ({
+  (n, lap) => ({
     id: `endless-bio-${n}`,
     stepLabel: `LIVE-OPS #${n} // FFMPEG RTSP & ONNX ARCFACE BATCH`,
     killChain: { tactic: 'COLLECT', technique: 'T1125' },
@@ -1325,7 +1376,7 @@ const ENDLESS_TEMPLATES: Array<(cycleNum: number) => ScenarioCommand> = [
       hudToasts: [{ tag: 'FFMPEG+ONNX', message: `FRAME F_${n}.PNG VERIFIED`, accent: 'emerald' }],
       mutateState: (prev) => ({
         ...prev,
-        cctv: { ...prev.cctv, loopInjected: !prev.cctv.loopInjected, alertChannel: n % 4 },
+        cctv: { ...prev.cctv, loopInjected: !prev.cctv.loopInjected, alertChannel: lap % 4 },
         // Every batch brings a new face
         biometrics: {
           passLevel: 3,
@@ -1366,6 +1417,119 @@ const ENDLESS_TEMPLATES: Array<(cycleNum: number) => ScenarioCommand> = [
       }),
     },
   }),
+  (n, lap) => ({
+    id: `endless-sweep-${n}`,
+    stepLabel: `LIVE-OPS #${n} // HACKRF 2.4 GHZ SWEEP (DIRECTION FINDER)`,
+    killChain: { tactic: 'DISCOVERY', technique: 'T1040' },
+    prompt: 'root@bw-c2:~/live-ops#',
+    command: `hackrf_sweep -f 2400:2480 -w 500000 -1 -r /tmp/ism_${n}.csv && sort -t, -k7 -gr /tmp/ism_${n}.csv | head -n 1`,
+    stdout: [
+      { text: 'Sweeping from 2400 MHz to 2480 MHz', level: 'dim' },
+      { text: 'Total sweeps: 1 in 0.02077 seconds (48.15 sweeps/second)', level: 'dim' },
+      { text: `2026-12-21, 08:${52 + (lap % 8)}:16.318120, 2435000000, 2440000000, 500000.00, 40, -27.42, -29.18, -31.77, -38.05`, level: 'info' },
+      { text: '[!] WARNING: +14.8 dB over the floor at 2.437 GHz: a direction finder is locked onto the uplink!', level: 'err' },
+    ],
+    effect: {
+      openWindows: ['telemetry', 'radar'],
+      pulseWindows: ['telemetry', 'radar'],
+      screenGlitch: true,
+      overlay: {
+        type: 'ALERT',
+        title: 'DIRECTION FINDER LOCKED ON',
+        subtitle: 'HACKRF SWEEP +14.8 DB @ 2.437 GHZ // UPLINK POSITION AT RISK',
+        code: `ISM_DF_LOCK_${n}`,
+        delayMs: 200,
+      },
+      hudToasts: [{ tag: 'HACKRF', message: 'UNKNOWN EMITTER ON 2.437 GHZ', accent: 'crimson' }],
+      mutateState: (prev) => ({
+        ...prev,
+        telemetry: { ...prev.telemetry, signalSpike: true },
+        radar: { ...prev.radar, mode: 'TRACK_LOCK', threatCount: 3 + (lap % 4) },
+      }),
+    },
+  }),
+  (n, lap) => {
+    const probe = `198.51.100.${24 + ((lap * 37) % 200)}`;
+    return {
+      id: `endless-evade-${n}`,
+      stepLabel: `LIVE-OPS #${n} // NFT BLACKHOLE SET & BIRD STATIC ROUTE`,
+      killChain: { tactic: 'EVASION', technique: 'T1562.004' },
+      prompt: 'root@bw-c2:~/live-ops#',
+      command: `nft add element inet filter blackhole '{ ${probe} timeout 30m }' && birdc show route for ${probe}`,
+      stdout: [
+        { text: 'BIRD 2.15.1 ready.', level: 'dim' },
+        { text: 'Table master4:', level: 'dim' },
+        { text: `${`${probe}/32`.padEnd(20)} blackhole [scrub 08:${52 + (lap % 8)}:31] * (200)`, level: 'info' },
+        { text: '[+] Probe answers stopped at the first hop; uplink hopped to the backup beam.', level: 'highlight' },
+      ],
+      effect: {
+        openWindows: ['globe', 'topology'],
+        pulseWindows: ['globe', 'topology'],
+        overlay: {
+          type: 'TRACE_EVADED',
+          title: 'TRACE BLACKHOLED',
+          subtitle: `${probe}/32 DROPPED // DIRECTION FINDER LOST THE UPLINK`,
+          code: `BIRD_SCRUB_${n}`,
+          delayMs: 180,
+        },
+        hudToasts: [{ tag: 'NFT+BIRD', message: `${probe} BLACKHOLED FOR 30M`, accent: 'cyan' }],
+        mutateState: (prev) => ({
+          ...prev,
+          globe: { ...prev.globe, packetSurge: true },
+          telemetry: { ...prev.telemetry, signalSpike: false },
+          radar: { ...prev.radar, mode: 'SCANNING', threatCount: 2 + (lap % 3) },
+        }),
+      },
+    };
+  },
+  (n, lap) => {
+    const call = CALLS[lap % CALLS.length];
+    const segments = record(call.transcriptLines, call.callerA, call.callerB).utterances;
+    return {
+      id: `endless-call-${n}`,
+      stepLabel: `LIVE-OPS #${n} // WHISPER TRANSCRIPT & SQLITE CALL RECORD`,
+      killChain: { tactic: 'COLLECT', technique: 'T1123' },
+      prompt: 'root@bw-c2:~/live-ops#',
+      command: `whisper-cli -m models/ggml-large-v3-turbo.bin -l auto -f /mnt/sigint/call_${n}.wav && sqlite3 /var/lib/bw/sigint.db "SELECT ch_a, ch_b, codec FROM calls WHERE id=${n};"`,
+      stdout: [
+        // Same timing as the recording in the voice window
+        ...segments.slice(0, 2).map((u, i) => ({
+          text: `[${clock(u.at)} --> ${clock(u.at + u.dur)}]   ${call.transcriptLines[i].text}`,
+          level: 'info' as const,
+        })),
+        { text: [call.callerA, call.callerB, call.frequencyMhz.split(' // ')[1]].join('|'), level: 'highlight' as const },
+      ],
+      effect: {
+        openWindows: ['voice'],
+        pulseWindows: ['voice'],
+        hudToasts: [{ tag: 'WHISPER', message: `CALL #${n} TRANSCRIBED (${call.decryptPct}%)`, accent: 'amber' }],
+        mutateState: (prev) => ({ ...prev, voice: { ...call, interceptActive: true } }),
+      },
+    };
+  },
+  (n, lap) => ({
+    id: `endless-utmc-${n}`,
+    stepLabel: `LIVE-OPS #${n} // MOSQUITTO UTMC SIGNAL STATE WATCH`,
+    killChain: { tactic: 'COLLECT', technique: 'T0801' },
+    prompt: 'root@bw-c2:~/live-ops#',
+    command: "mosquitto_sub -h 10.80.2.10 -p 8883 --cafile /etc/ssl/utmc_ca.pem -t 'utmc/+/signal/state' -C 3 -v",
+    stdout: [
+      { text: `utmc/e119/signal/state {"jct":"${1 + (lap % 14)}","nb":"GREEN","cross":"RED_HOLD"}`, level: 'info' },
+      { text: `utmc/e121/signal/state {"jct":"${2 + (lap % 9)}","nb":"GREEN","cross":"RED_HOLD"}`, level: 'info' },
+      { text: 'utmc/gate07/signal/state {"lane":"2","nb":"GREEN","barrier":"UP"}', level: 'highlight' },
+      { text: '[+] Retained overrides still in place; convoy corridor stays green.', level: 'ok' },
+    ],
+    effect: {
+      openWindows: ['cctv', 'packets'],
+      pulseWindows: ['cctv', 'packets'],
+      hudToasts: [{ tag: 'MQTT-UTMC', message: 'E119 CORRIDOR HOLDING GREEN', accent: 'emerald' }],
+      mutateState: (prev) => ({
+        ...prev,
+        cctv: { ...prev.cctv, loopInjected: false, alertChannel: 2 },
+        packets: { ...prev.packets, exploitActive: false, payloadName: 'MQTT_UTMC_QOS2.BIN' },
+      }),
+    },
+  }),
 ];
 
 export function getScenarioCommandAtStep(scenario: Scenario, stepIndex: number): ScenarioCommand {
@@ -1374,5 +1538,5 @@ export function getScenarioCommandAtStep(scenario: Scenario, stepIndex: number):
   }
   const extraIdx = stepIndex - scenario.commands.length;
   const factory = ENDLESS_TEMPLATES[extraIdx % ENDLESS_TEMPLATES.length];
-  return factory(stepIndex + 1);
+  return factory(stepIndex + 1, Math.floor(extraIdx / ENDLESS_TEMPLATES.length));
 }

@@ -256,7 +256,7 @@ function drawPass(frame: CanvasFrame, v: View, state: ModuleSimulationState['sat
   }
 
   const roomy = w > 300 && h > 170;
-  if (roomy) drawAnnotations(ctx, kind, movers, v, screen, h, line);
+  if (roomy) drawAnnotations(ctx, kind, movers, v, screen, w, h, line);
   drawReticle(frame, screen(target.x, target.y), age, scanning);
   if (roomy) drawCollar(ctx, w, h, v, orbitMode, kind);
   if (pointer.inside && line >= h && v.current && w > 200) {
@@ -290,13 +290,25 @@ function tag(ctx: Ctx, text: string, x: number, y: number, color: string, align:
   ctx.fillText(text, left + 5, y, width - 8);
 }
 
-function drawAnnotations(ctx: Ctx, kind: SiteKind, movers: Mover[], v: View, screen: Project, h: number, line: number) {
+function drawAnnotations(ctx: Ctx, kind: SiteKind, movers: Mover[], v: View, screen: Project, w: number, h: number, line: number) {
   if (v.zoom > 1.8) {
+    ctx.font = `600 9.5px ${FONT}`;
+    const taken: Array<{ left: number; right: number; y: number }> = [];
     SITE_MARKS[kind].forEach(([x, y, text], i) => {
       const [sx, sy] = screen(x, y);
       const rise = 10 * v.zoom;
       if (sy > line - 20 || sy < 60 + rise || sy > h - 30) return;
-      const reach = (i % 2 ? 1 : -1) * (16 + 9 * v.zoom);
+      // Left and right in turn, unless the name would be cut or cover another one
+      const width = ctx.measureText(text).width + 10;
+      const out = 16 + 9 * v.zoom;
+      const reach = [i % 2 ? out : -out, i % 2 ? -out : out].find((r) => {
+        const left = r > 0 ? sx + r : sx + r - width;
+        const free = !taken.some((b) => Math.abs(b.y - (sy - rise)) < 16 && left < b.right && b.left < left + width);
+        return free && left > 4 && left + width < w - 4;
+      });
+      if (!reach) return;
+      const left = reach > 0 ? sx + reach : sx + reach - width;
+      taken.push({ left, right: left + width, y: sy - rise });
       ctx.strokeStyle = 'rgba(230, 248, 255, 0.55)';
       ctx.lineWidth = 0.8;
       ctx.beginPath();
