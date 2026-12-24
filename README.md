@@ -63,7 +63,7 @@ npm run build
 
 ## 公開（Cloudflare）
 
-ビルドした `dist/` を Cloudflare Workers の静的サイトとして配信します。設定は `wrangler.jsonc` です。
+公開先は <https://bluewalker.eucaly-labs.net> です。ビルドした `dist/` を Cloudflare Workers の静的サイトとして配信します。設定とサブドメインは `wrangler.jsonc` に書いてあります。
 
 公開・更新する（ビルドも自動で行います）:
 

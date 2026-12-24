@@ -4,5 +4,10 @@
   "compatibility_date": "2026-12-24",
   // `wrangler deploy` always builds first, so an old dist/ can never go out
   "build": { "command": "npm run build" },
-  "assets": { "directory": "./dist" }
+  "assets": { "directory": "./dist" },
+  // Cloudflare makes the DNS record and the certificate for this address by itself
+  "routes": [{ "pattern": "bluewalker.eucaly-labs.net", "custom_domain": true }],
+  // Only the address above is public, not the default *.workers.dev ones
+  "workers_dev": false,
+  "preview_urls": false
 }

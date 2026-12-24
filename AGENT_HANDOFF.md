@@ -82,7 +82,7 @@
 ## 5. Commands & Checks
 - Dev server (binds localhost + LAN): `npm run dev` (http://localhost:5173/)
 - Typecheck & production build: `npm run build` (must finish without errors or warnings)
-- Publish to Cloudflare Workers: `npx wrangler deploy` (builds first; settings in `wrangler.jsonc`). Undo with `npx wrangler rollback`, take the site down with `npx wrangler delete`.
+- Publish to https://bluewalker.eucaly-labs.net (Cloudflare Workers): `npx wrangler deploy` (builds first; settings and domain in `wrangler.jsonc`). Undo with `npx wrangler rollback`, take the site down with `npx wrangler delete`.
 - After a change, check in the browser, at least with one mission up to LIVE-OPS:
   - one character per key, none on dismissing an overlay; no upcoming text anywhere in the DOM
   - overlays gone after 1.2–1.5 s, on any key and on a click
