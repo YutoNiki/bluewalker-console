@@ -208,7 +208,7 @@ export const App: React.FC = () => {
       wm.reset(target.initialWindows);
       setLauncherOpen(false);
       setHasLaunchedOnce(true);
-      soundEngine.playWindowOpen();
+      soundEngine.playBoot();
       soundEngine.startAmbience();
 
       if (document.activeElement instanceof HTMLElement) {
@@ -246,6 +246,12 @@ export const App: React.FC = () => {
   }, []);
 
   const dismissOverlay = useCallback(() => setOverlay(null), []);
+
+  /** Dismissed by hand: the alarm stops with the picture */
+  const skipOverlay = useCallback(() => {
+    soundEngine.hushEffects();
+    setOverlay(null);
+  }, []);
 
   const handleTestOverlay = useCallback(
     (style: OverlayStyle) => {
@@ -341,7 +347,7 @@ export const App: React.FC = () => {
 
     cmd.stdout.forEach((line, idx) => {
       schedule(() => {
-        soundEngine.playLogTick(line.level === 'err' || line.level === 'warn');
+        soundEngine.playLogTick(line.level === 'err' || line.level === 'warn' ? line.level : 'plain');
         appendHistory({
           id: `out-${cmd.id}-${idx}-${Date.now()}`,
           kind: 'stdout',
@@ -435,7 +441,7 @@ export const App: React.FC = () => {
       if (overlay) {
         // Any key dismisses instantly; browser shortcuts (Cmd+R etc.) keep working
         if (!hasModifier) e.preventDefault();
-        setOverlay(null);
+        skipOverlay();
         return;
       }
 
@@ -493,6 +499,7 @@ export const App: React.FC = () => {
     isExecuting,
     launcherOpen,
     overlay,
+    skipOverlay,
     stepIndex,
     wm,
   ]);
@@ -776,7 +783,7 @@ export const App: React.FC = () => {
         canDismiss={hasLaunchedOnce}
       />
 
-      <FullscreenOverlay overlay={overlay} onDismiss={dismissOverlay} />
+      <FullscreenOverlay overlay={overlay} onExpire={dismissOverlay} onSkip={skipOverlay} />
     </div>
   );
 };

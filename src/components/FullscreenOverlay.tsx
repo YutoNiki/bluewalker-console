@@ -11,7 +11,10 @@ import { OverlayPayload } from '../types/console';
 
 interface FullscreenOverlayProps {
   overlay: OverlayPayload | null;
-  onDismiss: () => void;
+  /** Its time is up */
+  onExpire: () => void;
+  /** Clicked away */
+  onSkip: () => void;
 }
 
 const ALERT_POPUPS = [
@@ -36,10 +39,10 @@ const TRACE_POPUPS = [
   { id: 4, top: '64%', left: '58%', code: 'ZERO-FORENSICS', msg: 'HOSTILE SS7 TRACEBACK TERMINATED AT DEAD DROP' },
 ];
 
-export const FullscreenOverlay: React.FC<FullscreenOverlayProps> = ({ overlay, onDismiss }) => {
+export const FullscreenOverlay: React.FC<FullscreenOverlayProps> = ({ overlay, onExpire, onSkip }) => {
   const [fading, setFading] = useState(false);
-  const onDismissRef = useRef(onDismiss);
-  onDismissRef.current = onDismiss;
+  const onExpireRef = useRef(onExpire);
+  onExpireRef.current = onExpire;
   const overlayId = overlay?.id ?? null;
 
   // Keyed to the overlay id only: unrelated App re-renders (toasts, glitch, drags) must never
@@ -53,7 +56,7 @@ export const FullscreenOverlay: React.FC<FullscreenOverlayProps> = ({ overlay, o
     }, 1150);
 
     const removeTimer = window.setTimeout(() => {
-      onDismissRef.current();
+      onExpireRef.current();
     }, 1420);
 
     return () => {
@@ -96,7 +99,7 @@ export const FullscreenOverlay: React.FC<FullscreenOverlayProps> = ({ overlay, o
     <div
       data-testid={`fullscreen-overlay-${overlay.type.toLowerCase()}`}
       className={`bw-fs-overlay ${styleClass} ${fading ? 'is-fading' : ''}`}
-      onClick={onDismiss}
+      onClick={onSkip}
     >
       {/* Orbital Crosshair Converging Lines for SATELLITE_LOCK */}
       {overlay.type === 'SATELLITE_LOCK' && (

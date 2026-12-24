@@ -159,7 +159,7 @@ export const SatelliteModule: React.FC<SatelliteModuleProps> = ({ state, onChang
               type="button"
               className={`bw-mini-btn ${orbitMode === id ? 'is-active' : ''}`}
               onClick={() => {
-                soundEngine.playOrbitalLock();
+                soundEngine.playLayoutShift();
                 onChangeMode(id);
               }}
               title={label}
