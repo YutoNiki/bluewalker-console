@@ -4,7 +4,7 @@
 - **Title**: `BLUEWALKER // TACTICAL CYBER-OPERATIONS CONSOLE`
 - **Concept**: A cinematic OS-style floating-window web hacking simulator inspired by the hacker collective "BlueWalker" from the drama *VIVANT*, combining Hollywood-grade tactical GUI immersion with authentic real-world Linux / network / DB / GIS / SDR / AI inference CLI syntax.
 - **Visual Palette**:
-  - Obsidian (`#03060b`) + Glassmorphism (`backdrop-filter: blur()`) + Tactical corner brackets
+  - Obsidian (`#03060b`) + Dark glass panels + Tactical corner brackets. The glass is painted: do not use `backdrop-filter`. With 11 windows a live blur took more than half of the page's GPU time and, next to other busy apps, pushed 60 fps down to 27–48.
   - Accents: Cyan (`#00f0ff`), Electric Blue (`#1d7afc`), Amber (`#ffb020`), Crimson (`#ff2a4b`), Emerald (`#00ff88`)
   - Fonts: `JetBrains Mono`, `Share Tech Mono`, `Rajdhani`
 
