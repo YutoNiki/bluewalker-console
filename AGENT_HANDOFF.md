@@ -86,6 +86,7 @@
 - After a change, check in the browser, at least with one mission up to LIVE-OPS:
   - one character per key, none on dismissing an overlay; no upcoming text anywhere in the DOM
   - overlays gone after 1.2–1.5 s, on any key and on a click
+- `public/_headers` sends `no-transform` with the page, which keeps Cloudflare from adding its analytics script. Do not extend it to `/assets/*`: it also switches compression off.
   - drag, all 8 resize handles, focus, minimize, close and dock in all four layouts; the shell is never covered
   - no console errors; 60 fps with 11 windows (last measured at 1440×900 @2x: p95 16.8 ms per frame)
 
