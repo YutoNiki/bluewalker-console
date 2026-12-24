@@ -189,7 +189,14 @@ function drawSpectrum(frame: CanvasFrame, a: Analyzer) {
     ctx.fillRect(0, traceH, w, scaleH);
     ctx.fillStyle = MUTED;
     ctx.textAlign = 'left';
-    TICKS.forEach(([hz, label]) => ctx.fillText(label, axis(hz) * w + 3, traceH + 9));
+    let edge = 0;
+    TICKS.forEach(([hz, label]) => {
+      const x = axis(hz) * w + 3;
+      const right = x + ctx.measureText(label).width;
+      if (x < edge || right > w) return;
+      ctx.fillText(label, x, traceH + 9);
+      edge = right + 4;
+    });
   }
   if (traceH > 44 && w > 250) {
     ctx.textAlign = 'left';

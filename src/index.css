@@ -2682,6 +2682,18 @@ body,
   }
 }
 
+/* Two panels side by side leave no room for number and name on one line */
+@container body (min-width: 401px) and (max-width: 620px) {
+  .bw-port-cell {
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: center;
+    gap: 0;
+    padding: 2px 5px;
+    line-height: 1.25;
+  }
+}
+
 @container body (max-width: 480px) {
   .bw-radar-meta {
     display: none;

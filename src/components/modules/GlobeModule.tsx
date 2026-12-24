@@ -122,7 +122,8 @@ function drawLabel(
   x: number,
   y: number,
   detail: string | null,
-  taken: Box[]
+  taken: Box[],
+  always: boolean
 ) {
   const width = Math.max(ctx.measureText(node.label).width, detail ? ctx.measureText(detail).width : 0) + 10;
   const height = detail ? 24 : 14;
@@ -134,8 +135,9 @@ function drawLabel(
   };
   const spots = [0, 1, -1, 2].flatMap((row) => [place(outward, row), place(-outward, row)]);
   const fitting = spots.filter(({ box }) => box.left > 2 && box.right < w - 2 && box.top > 2 && box.bottom < h - 2);
-  if (!fitting.length) return;
-  const { side, box } = fitting.find((s) => !taken.some((b) => overlaps(b, s.box))) ?? fitting[0];
+  const spot = fitting.find((s) => !taken.some((b) => overlaps(b, s.box))) ?? (always ? fitting[0] : undefined);
+  if (!spot) return;
+  const { side, box } = spot;
   taken.push(box);
   const { left } = box;
   const ex = x + side * 16;
@@ -236,7 +238,7 @@ export const GlobeModule: React.FC<GlobeModuleProps> = ({ state }) => {
       const taken = [panelBox.current];
       visible.forEach(({ node, p }) => {
         const detail = node === hovered ? `${node.asn} // ${node.role}` : w > 560 ? formatGeo(node.lat, node.lon) : null;
-        drawLabel(frame, view, node, p.x, p.y, detail, taken);
+        drawLabel(frame, view, node, p.x, p.y, detail, taken, node === hovered);
       });
     }
 

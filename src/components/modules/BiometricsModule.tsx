@@ -256,6 +256,7 @@ function drawFace({ ctx, w, h, t, pointer }: CanvasFrame, portrait: Portrait, st
     ctx.fillText(['ROI #9941', 'FACE 0.71', 'FACE 0.98', 'FACE 0.998'][pass], Math.min(w - 6, x2), Math.max(12, y1 - 6));
     ctx.textAlign = 'left';
   }
+  if (pass === 3 && fitted > 0 && side > 300 && Math.min(w, h) > 200) drawPoseReadout(ctx, portrait);
 
   // Slow scan line
   const scan = ((t * 0.09) % (h + 90)) - 30;
@@ -365,17 +366,20 @@ function drawPose(ctx: CanvasRenderingContext2D, points: Point[], portrait: Port
   axis(0, -cp, '#5dff9b');
   axis(sy * 2.6, sp * 2.6, '#58c8ff');
   ctx.globalAlpha = 1;
-  if (side > 300) {
-    ctx.fillStyle = 'rgba(3, 9, 16, 0.72)';
-    ctx.fillRect(8, 8, 104, 40);
-    [['YAW', yaw, '#58c8ff'], ['PITCH', pitch, '#ff5a72'], ['ROLL', roll, '#5dff9b']].forEach(([name, value, color], i) => {
-      ctx.fillStyle = color as string;
-      ctx.fillText(name as string, 14, 20 + i * 11.5);
-      ctx.fillStyle = '#e4f6ff';
-      const v = value as number;
-      ctx.fillText(`${v < 0 ? '-' : '+'}${Math.abs(v).toFixed(1).padStart(4, '0')}°`, 60, 20 + i * 11.5);
-    });
-  }
+}
+
+function drawPoseReadout(ctx: CanvasRenderingContext2D, portrait: Portrait) {
+  const { yaw, pitch, roll } = portrait.pose;
+  ctx.font = `600 8.5px ${FONT}`;
+  ctx.fillStyle = 'rgba(3, 9, 16, 0.86)';
+  ctx.fillRect(8, 8, 104, 40);
+  [['YAW', yaw, '#58c8ff'], ['PITCH', pitch, '#ff5a72'], ['ROLL', roll, '#5dff9b']].forEach(([name, value, color], i) => {
+    ctx.fillStyle = color as string;
+    ctx.fillText(name as string, 14, 20 + i * 11.5);
+    ctx.fillStyle = '#e4f6ff';
+    const v = value as number;
+    ctx.fillText(`${v < 0 ? '-' : '+'}${Math.abs(v).toFixed(1).padStart(4, '0')}°`, 60, 20 + i * 11.5);
+  });
 }
 
 /** Two rows of the embedding: the closer the match, the more the rows look alike */
