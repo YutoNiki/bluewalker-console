@@ -501,7 +501,7 @@ export const SCENARIOS: Scenario[] = [
               transcriptLines: [
                 { lang: 'MN/RU', speaker: '+976-8814', text: 'メインサーバーを第3廃サイロ地下へ移設完了。衛星リンク起動。' },
                 { lang: 'EN', speaker: '185.19.82.4', text: 'Acknowledged. Keep diesel exhaust masked under thermal tarp.' },
-                { lang: 'SYS', speaker: 'WHISPER', text: '>> Remote PBX IP 185.19.82.4 (AS49812) flagged for RTT triangulation!' },
+                { lang: 'SYS', speaker: 'WHISPER', text: '>> Remote PBX IP 185.19.82.4 (AS64515) flagged for RTT triangulation!' },
               ],
             },
           }),

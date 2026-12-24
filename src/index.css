@@ -2372,44 +2372,66 @@ body,
   display: flex;
   flex-direction: column;
   height: 100%;
-  padding: 7px 9px;
-  gap: 6px;
   background: rgba(4, 9, 16, 0.95);
 }
 
-.bw-voice-header,
-.bw-voice-channels {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  font-size: 10px;
-}
-
-.bw-voice-amber {
-  color: var(--bw-amber);
-}
-
 .bw-voice-wave-box {
-  height: 86px;
-  min-height: 76px;
-  border: 1px solid rgba(0, 240, 255, 0.2);
+  flex: 1;
+  min-height: 0;
 }
 
 .bw-voice-transcript {
-  flex: 1;
+  position: relative;
+  flex: none;
+  height: min(46%, 118px);
   overflow-y: auto;
-  border: 1px solid rgba(0, 240, 255, 0.15);
-  background: rgba(2, 6, 11, 0.9);
-  padding: 6px 8px;
+  scroll-behavior: smooth;
   display: flex;
   flex-direction: column;
-  gap: 5px;
-  font-size: 10.5px;
+  gap: 3px;
+  padding: 6px 8px;
+  font-size: 11px;
+  line-height: 1.45;
+  background: rgba(2, 6, 11, 0.9);
+  border-top: 1px solid rgba(0, 240, 255, 0.2);
 }
 
-.bw-voice-lang { color: var(--bw-cyan); font-weight: 700; }
-.bw-voice-spk { color: var(--bw-amber); font-weight: 600; }
-.bw-voice-txt { color: #e2f5ff; }
+.bw-voice-line {
+  --ch-rgb: var(--bw-emerald-rgb);
+  flex: none;
+  display: block;
+  width: 100%;
+  padding: 2px 6px;
+  text-align: left;
+  font: inherit;
+  color: #cfe6f2;
+  background: none;
+  border: 0;
+  border-left: 2px solid rgba(var(--ch-rgb), 0.45);
+  cursor: pointer;
+}
+
+.bw-voice-line.is-ch0 { --ch-rgb: var(--bw-cyan-rgb); }
+.bw-voice-line.is-ch1 { --ch-rgb: var(--bw-amber-rgb); }
+
+.bw-voice-line:hover,
+.bw-voice-line.is-live {
+  color: #ffffff;
+  background: rgba(var(--ch-rgb), 0.12);
+  border-left-color: rgb(var(--ch-rgb));
+}
+
+.bw-voice-meta {
+  display: inline-flex;
+  gap: 6px;
+  margin-right: 8px;
+  font-size: 9.5px;
+}
+
+.bw-voice-time { color: var(--bw-text-muted); }
+.bw-voice-spk { color: rgb(var(--ch-rgb)); font-weight: 700; }
+.bw-voice-lang { color: var(--bw-text-muted); }
+.bw-voice-cipher { color: rgba(var(--ch-rgb), 0.75); }
 
 /* NEW FULLSCREEN OVERLAY THEMES (BREACH / SATELLITE_LOCK / TRACE_EVADED / EMP_JAM) */
 .bw-fs-overlay.is-breach {
@@ -2533,8 +2555,7 @@ body,
 /* ==================== RESPONSIVE MODULES ==================== */
 /* Keyed to the window size, not the screen: one module can be a stage, a tile or a thumbnail */
 @container body (max-width: 480px) {
-  .bw-radar-meta,
-  .bw-voice-channels {
+  .bw-radar-meta {
     display: none;
   }
   .bw-mod-biometrics {
@@ -2616,7 +2637,7 @@ body,
   .bw-mod-toolbar,
   .bw-globe-hud-tl,
   .bw-globe-hud-br,
-  .bw-voice-header,
+  .bw-voice-transcript,
   .bw-tele-section-hdr,
   .bw-ledger-top,
   .bw-bio-sidebar,

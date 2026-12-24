@@ -526,6 +526,20 @@ class TacticalSoundEngine {
     this.sample(ctx, 'arcs', { dur: 0.3, hold: 0.14, gain: 0.31, pan: -0.6, panTo: 0.6, filter: { type: 'highpass', freq: 2400 } });
   }
 
+  /** Someone keys the radio. The decoder's own lines (channel 2) are a burst of packet data instead. */
+  public playSquelch(channel: 0 | 1 | 2): void {
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    const pan = [-0.5, 0.5, 0][channel];
+    if (channel === 2) {
+      this.sample(ctx, 'modem', { rate: 1.4, dur: 0.3, attack: 0.003, hold: 0.22, gain: 0.03, drive: 3, pan, send: 0.15, filter: { type: 'bandpass', freq: 1900, q: 0.9 } });
+      return;
+    }
+    this.snap(ctx, 0, 0.1, pan, 1800);
+    this.sample(ctx, 'noise', { at: 0.004, dur: 0.13, hold: 0.07, gain: 0.13, drive: 3, pan, filter: { type: 'bandpass', freq: 1700, q: 0.8 } });
+    this.sample(ctx, 'arcs', { at: 0.13, dur: 0.5, hold: 0.3, gain: 0.07, pan, filter: { type: 'bandpass', freq: 2000, q: 0.7 } });
+  }
+
   // ---------------------------------------------------------------- windows
 
   /** Packets tearing from the prompt (left/center) to each window's position; pressure until they land */
