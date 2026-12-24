@@ -61,6 +61,30 @@ npm run dev
 npm run build
 ```
 
+## 公開（Cloudflare）
+
+公開先は <https://bluewalker.eucaly-labs.net> です。ビルドした `dist/` を Cloudflare Workers の静的サイトとして配信します。設定とサブドメインは `wrangler.jsonc` に書いてあります。
+
+公開・更新する（ビルドも自動で行います）:
+
+```bash
+npx wrangler deploy
+```
+
+1つ前の版に戻す:
+
+```bash
+npx wrangler rollback
+```
+
+公開をやめる（サイトを Cloudflare から削除します）:
+
+```bash
+npx wrangler delete
+```
+
+誰でも見られるページなので、シナリオに実在の IP アドレス・電話番号・銀行コードを書かないでください。文書用の範囲（`192.0.2.0/24`、`198.51.100.0/24`、`203.0.113.0/24`、`AS64496`〜`AS64511`）を使います。
+
 ## 元に戻す
 
 2026年12月のブラッシュアップは、`feat/tactical-layouts-and-fx` ブランチの小さなコミットの積み重ねです。変更前の最後のコミットは `3024a09` です。

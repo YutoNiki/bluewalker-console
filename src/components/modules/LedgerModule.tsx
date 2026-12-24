@@ -16,9 +16,9 @@ const REHASH_MS = 1150;
 
 const BATCH = [
   { id: 'TX-MRB-2026-0889', beneficiary: 'KAZAKH MINERAL TRANSIT JSC', bic: 'KZMNKZKA', amount: 2_450_000, status: 'CLEARED' },
-  { id: 'TX-MRB-2026-0890', beneficiary: 'CASPIAN LOGISTICS HOLDING', bic: 'AZEBAZ22', amount: 4_120_000, status: 'CLEARED' },
-  { id: 'TX-MRB-2026-0891', beneficiary: 'GFL ENERGY DEVELOPMENT LLC', bic: 'BALKBGSS', amount: 0, status: '' },
-  { id: 'TX-MRB-2026-0892', beneficiary: 'TOKYO MARINE UNDERWRITERS', bic: 'BOTKJPJT', amount: 1_800_000, status: 'PENDING' },
+  { id: 'TX-MRB-2026-0890', beneficiary: 'CASPIAN LOGISTICS HOLDING', bic: 'CSPNAZ20', amount: 4_120_000, status: 'CLEARED' },
+  { id: 'TX-MRB-2026-0891', beneficiary: 'GFL ENERGY DEVELOPMENT LLC', bic: 'BALKBGS0', amount: 0, status: '' },
+  { id: 'TX-MRB-2026-0892', beneficiary: 'TOKYO MARINE UNDERWRITERS', bic: 'MRTKJPJ0', amount: 1_800_000, status: 'PENDING' },
 ];
 
 const dollars = (value: number) => `$${value.toLocaleString('en-US', { minimumFractionDigits: 2 })}`;
@@ -112,7 +112,7 @@ export const LedgerModule: React.FC<LedgerModuleProps> = ({ state, onToggleTampe
               <div className="bw-diff-neutral">{`:32A:${swiftAmount(amountBefore)}`}</div>
             )}
             <div>:50K:/0110442201 MARUBISHI CORPORATION</div>
-            <div>:57A:BALKBGSS</div>
+            <div>:57A:BALKBGS0</div>
             <div>:59:GFL ENERGY DEVELOPMENT LLC</div>
             <div>:71A:OUR -{'}'}</div>
           </pre>
