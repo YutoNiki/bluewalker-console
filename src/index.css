@@ -2065,7 +2065,8 @@ body,
 
 .bw-launcher-grid {
   display: grid;
-  grid-template-columns: repeat(2, 1fr);
+  /* minmax(0, …): a long line may not push the second column out of the panel */
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 14px;
   margin: 16px 0;
 }
@@ -2073,7 +2074,6 @@ body,
 .bw-mission-card {
   display: flex;
   flex-direction: column;
-  justify-content: space-between;
   padding: 14px 16px;
   background: rgba(9, 18, 31, 0.85);
   border: 1px solid rgba(0, 240, 255, 0.22);
@@ -2165,6 +2165,8 @@ body,
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 8px;
+  margin-top: auto;
   padding-top: 8px;
   border-top: 1px solid rgba(0, 240, 255, 0.12);
 }
@@ -2175,6 +2177,12 @@ body,
   gap: 5px;
   font-size: 9.5px;
   color: var(--bw-text-muted);
+}
+
+.bw-card-obj-row svg,
+.bw-card-clearance svg,
+.bw-card-launch-btn {
+  flex: none;
 }
 
 .bw-card-launch-btn {
@@ -2193,11 +2201,26 @@ body,
 
 .bw-launcher-footer {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
+  gap: 4px 16px;
   font-size: 10px;
   color: var(--bw-text-muted);
   padding-top: 8px;
   border-top: 1px solid rgba(0, 240, 255, 0.15);
+}
+
+/* All four missions stay in view: the summary already names the tools of the objectives */
+@media (max-width: 860px), (max-height: 760px) {
+  .bw-card-objectives {
+    display: none;
+  }
+}
+
+@media (max-width: 560px) {
+  .bw-launcher-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 /* ==================== FULLSCREEN OVERLAYS (ALERT / PASSED) ==================== */
@@ -2245,7 +2268,8 @@ body,
 .bw-fs-center-box {
   position: relative;
   z-index: 3;
-  padding: 28px 54px;
+  max-width: 94vw;
+  padding: 28px clamp(18px, 5vw, 54px);
   text-align: center;
   background: rgba(5, 8, 14, 0.92);
   border: 2px solid currentColor;

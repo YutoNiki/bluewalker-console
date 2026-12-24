@@ -22,7 +22,7 @@ const ALERT_POPUPS = [
   { id: 2, top: '19%', left: '61%', code: 'FW_TRACE_0x4B', msg: 'ACTIVE COUNTER-PROBE DEPLOYED ON EGRESS SOCKET 443' },
   { id: 3, top: '60%', left: '11%', code: 'MEM_GUARD_0xE2', msg: 'KERNEL AUDITD NETLINK INTEGRITY VIOLATION DETECTED' },
   { id: 4, top: '66%', left: '60%', code: 'SOC_TIER3_0x7C', msg: 'EMERGENCY CONTAINMENT PROTOCOL INITIATED — ISOLATING VLAN' },
-  { id: 5, top: '38%', left: '68%', code: 'HSM_TAMPER_0x19', msg: 'ANOMALOUS PKCS#11 SIGNATURE SEQUENCE DETECTED' },
+  { id: 5, top: '30%', left: '68%', code: 'HSM_TAMPER_0x19', msg: 'ANOMALOUS PKCS#11 SIGNATURE SEQUENCE DETECTED' },
 ];
 
 const BREACH_POPUPS = [
@@ -134,7 +134,8 @@ export const FullscreenOverlay: React.FC<FullscreenOverlayProps> = ({ overlay, o
           className={`bw-cascade-popup bw-cascade-${overlay.type.toLowerCase()}`}
           style={{
             top: pop.top,
-            left: pop.left,
+            // Card width plus a margin: stays on screen however narrow the window is
+            left: `min(${pop.left}, 100% - 317px)`,
             animationDelay: `${idx * 65}ms`,
           }}
         >
