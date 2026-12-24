@@ -63,26 +63,24 @@ npm run build
 
 ## 元に戻す
 
-2026年12月のブラッシュアップは `feat/tactical-layouts-and-fx` ブランチに、項目ごとの小さなコミットで入っています。`main` は変更前の状態のままです。
+2026年12月のブラッシュアップは、`feat/tactical-layouts-and-fx` ブランチの小さなコミットの積み重ねです。変更前の最後のコミットは `3024a09` です。
 
-変更前に戻す:
-
-```bash
-git switch main
-```
-
-新しい版に戻る:
+変更前の版を開く:
 
 ```bash
-git switch feat/tactical-layouts-and-fx
+git switch -c before-brushup 3024a09
 ```
 
-途中の段階に戻す（番号は `git log --oneline main..feat/tactical-layouts-and-fx` で確認。どの段階も単独で型チェックが通ります）:
+途中の段階を開く（番号は `git log --oneline 3024a09..feat/tactical-layouts-and-fx` で確認。どの段階も単独で型チェックが通ります）:
 
 ```bash
 git switch -c my-version <コミット番号>
 ```
 
-後のコミットは前のコミットを土台にしているため、`git revert` で取り消すときは新しいものから順に行います。競合したら `git revert --abort` で何も変えずに中止できます。
+`main` に取り込んだ後で全体を取り消す（スカッシュマージした場合は `-m 1` を外す）:
 
-ローカルのタグ: `restore/2026-12-24-before`（変更前）、`restore/2026-12-25-after`（完成版）。
+```bash
+git revert -m 1 <マージコミットの番号>
+```
+
+後のコミットは前のコミットを土台にしているため、個別に取り消すときは新しいものから順に行います。競合したら `git revert --abort` で何も変えずに中止できます。
