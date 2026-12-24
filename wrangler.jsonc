@@ -1,0 +1,8 @@
+// Cloudflare Workers settings: serves the built app in dist/ as static files, no server code.
+{
+  "name": "bluewalker-console",
+  "compatibility_date": "2026-12-24",
+  // `wrangler deploy` always builds first, so an old dist/ can never go out
+  "build": { "command": "npm run build" },
+  "assets": { "directory": "./dist" }
+}

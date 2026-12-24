@@ -18,6 +18,7 @@
 2. **Authentic Real-World Command Syntax**:
    - Use genuine POSIX / Linux / DevOps / GIS / SDR / AI CLI tools (`wg`, `ip route`, `ssh -J -L`, `dig`, `traceroute`, `tcpdump`, `tshark`, `birdc`, `psql`, `jq`, `openssl dgst`, `ffmpeg -stream_loop`, `gdalwarp`, `candump`, `cansend`, `uhd_siggen`, `hackrf_sweep`, `whisper-cli`, `mbpoll`, `mosquitto_pub`, `mosquitto_sub`, `realesrgan`, `dlib`, `onnxruntime`, `sqlite3`, etc.) rather than fictional toy command names.
    - Shell and windows must tell the same story: the hex window starts with the bytes the terminal printed (`fx/payloads.ts`), node addresses are the ones in the commands (`data/clusters.ts`), and whisper timestamps are those of the recording being played (`fx/speech.ts`).
+   - The site is public, so never use an address, AS number, phone number or bank code that belongs to a real third party. Use RFC 1918 / RFC 5737 addresses, AS64496–64511, masked or 555-01xx phone numbers and bank codes ending in `0`.
 3. **Independent Floating Window Manager**:
    - All 11 windows (including `terminal` itself) are independent floating windows supporting titlebar drag, 8-directional edge/corner resize, click-to-front `z-index` focus, minimize, close, and one-click restore/summon from the bottom DockBar.
    - This holds in **every** layout mode. A window moved or resized by hand is pinned (`userPlaced`) and automatic layouts leave it alone until the user unpins it or picks a layout again.
@@ -81,6 +82,7 @@
 ## 5. Commands & Checks
 - Dev server (binds localhost + LAN): `npm run dev` (http://localhost:5173/)
 - Typecheck & production build: `npm run build` (must finish without errors or warnings)
+- Publish to Cloudflare Workers: `npx wrangler deploy` (builds first; settings in `wrangler.jsonc`). Undo with `npx wrangler rollback`, take the site down with `npx wrangler delete`.
 - After a change, check in the browser, at least with one mission up to LIVE-OPS:
   - one character per key, none on dismissing an overlay; no upcoming text anywhere in the DOM
   - overlays gone after 1.2–1.5 s, on any key and on a click
