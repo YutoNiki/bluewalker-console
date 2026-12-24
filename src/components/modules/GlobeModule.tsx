@@ -114,9 +114,9 @@ interface Box {
 const overlaps = (a: Box, b: Box) =>
   a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
 
-/** Leader line and label, pushed away from the middle of the planet and off everything in `taken` */
+/** Leader line and label, pushed away from the middle of the planet, off everything in `taken` and never cut by the edge */
 function drawLabel(
-  ctx: CanvasRenderingContext2D,
+  { ctx, w, h }: CanvasFrame,
   view: GlobeView,
   node: GeoNode,
   x: number,
@@ -133,7 +133,9 @@ function drawLabel(
     return { side, box: { left, top, right: left + width, bottom: top + height } };
   };
   const spots = [0, 1, -1, 2].flatMap((row) => [place(outward, row), place(-outward, row)]);
-  const { side, box } = spots.find((s) => !taken.some((b) => overlaps(b, s.box))) ?? spots[0];
+  const fitting = spots.filter(({ box }) => box.left > 2 && box.right < w - 2 && box.top > 2 && box.bottom < h - 2);
+  if (!fitting.length) return;
+  const { side, box } = fitting.find((s) => !taken.some((b) => overlaps(b, s.box))) ?? fitting[0];
   taken.push(box);
   const { left } = box;
   const ex = x + side * 16;
@@ -197,7 +199,8 @@ export const GlobeModule: React.FC<GlobeModuleProps> = ({ state }) => {
   const panelRef = useRef<HTMLDivElement | null>(null);
   const panelBox = useRef<Box>({ left: 0, top: 0, right: 0, bottom: 0 });
 
-  const draw = ({ ctx, w, h, t, dt, pointer }: CanvasFrame) => {
+  const draw = (frame: CanvasFrame) => {
+    const { ctx, w, h, t, dt, pointer } = frame;
     view.update(t, dt, w, h);
     ctx.clearRect(0, 0, w, h);
     if (sceneRef.current) sceneRef.current.render(view, t, dt, packetSurge);
@@ -233,7 +236,7 @@ export const GlobeModule: React.FC<GlobeModuleProps> = ({ state }) => {
       const taken = [panelBox.current];
       visible.forEach(({ node, p }) => {
         const detail = node === hovered ? `${node.asn} // ${node.role}` : w > 560 ? formatGeo(node.lat, node.lon) : null;
-        drawLabel(ctx, view, node, p.x, p.y, detail, taken);
+        drawLabel(frame, view, node, p.x, p.y, detail, taken);
       });
     }
 

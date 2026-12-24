@@ -118,7 +118,7 @@ function drawStream(frame: CanvasFrame, v: View, payload: Payload, chain: Gadget
   ctx.font = `500 ${size}px ${FONT}`;
   const cw = ctx.measureText('0').width;
   const pad = 7;
-  const strip = w >= 312 || bare ? Math.min(74, Math.max(30, h * 0.24)) : 0;
+  const strip = w >= 312 || (bare && w >= 180) ? Math.min(74, Math.max(30, h * 0.24)) : 0;
   const area = w - pad * 2 - (strip ? strip + 10 : 0);
   const cols = area >= 76 * cw ? 16 : 8;
   const hexX = pad + (bare ? 0 : 10 * cw);

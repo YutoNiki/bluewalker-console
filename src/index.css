@@ -413,6 +413,12 @@ body,
   }
 }
 
+@media (max-width: 780px) {
+  .bw-top-clock {
+    display: none;
+  }
+}
+
 /* ==================== KILL-CHAIN BAR ==================== */
 .bw-killchain {
   position: fixed;
@@ -900,6 +906,8 @@ body,
 .bw-window[data-role='rail'] .bw-window-title-right {
   position: absolute;
   right: 4px;
+  padding-left: 6px;
+  background: #0a1420;
   opacity: 0;
   transition: opacity 0.12s ease;
 }
@@ -1520,6 +1528,9 @@ body,
   padding: 3px 8px;
   font-size: 10px;
   color: var(--bw-cyan);
+  max-width: calc(100% - 20px);
+  overflow: hidden;
+  text-overflow: ellipsis;
   white-space: nowrap;
   pointer-events: none;
 }
@@ -2080,7 +2091,9 @@ body,
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 8px;
   font-size: 10px;
+  white-space: nowrap;
   margin-bottom: 6px;
 }
 
@@ -2090,6 +2103,9 @@ body,
 }
 
 .bw-card-region {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
   color: var(--bw-text-muted);
 }
 
@@ -2478,6 +2494,8 @@ body,
   height: min(46%, 118px);
   overflow-y: auto;
   scroll-behavior: smooth;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(var(--bw-cyan-rgb), 0.35) transparent;
   display: flex;
   flex-direction: column;
   gap: 3px;
@@ -2646,6 +2664,22 @@ body,
 
 /* ==================== RESPONSIVE MODULES ==================== */
 /* Keyed to the window size, not the screen: one module can be a stage, a tile or a thumbnail */
+/* The ledger gives up what the rows have in common first, so that the names stay readable */
+@container body (max-width: 620px) {
+  .bw-ledger-tx-prefix {
+    display: none;
+  }
+  .bw-col-tx {
+    width: 50px;
+  }
+}
+
+@container body (max-width: 560px) {
+  .bw-col-bic {
+    display: none;
+  }
+}
+
 @container body (max-width: 480px) {
   .bw-radar-meta {
     display: none;
@@ -2656,12 +2690,12 @@ body,
   .bw-bio-score {
     font-size: 26px;
   }
-  .bw-col-bic,
-  .bw-ledger-tx-prefix {
-    display: none;
-  }
-  .bw-col-tx {
-    width: 50px;
+  .bw-bio-badge-overlay {
+    bottom: 5px;
+    left: 5px;
+    max-width: calc(100% - 10px);
+    padding: 2px 4px;
+    font-size: 9px;
   }
   .bw-globe-hud-br > div:not(.bw-globe-target-lock) {
     display: none;
@@ -2751,6 +2785,24 @@ body,
   }
   .bw-mod-biometrics {
     grid-template-columns: 1fr;
+  }
+}
+
+@container body (max-width: 240px) {
+  .bw-ledger-table :is(th, td):nth-child(2) {
+    display: none;
+  }
+  .bw-ledger-table .bw-col-amt {
+    width: auto;
+  }
+}
+
+@container body (max-width: 180px) {
+  .bw-ledger-table .bw-col-tx {
+    display: none;
+  }
+  .bw-ledger-table {
+    font-size: 9px;
   }
 }
 

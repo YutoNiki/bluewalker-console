@@ -251,7 +251,10 @@ function drawFace({ ctx, w, h, t, pointer }: CanvasFrame, portrait: Portrait, st
   if (w > 170) {
     ctx.font = `600 9.5px ${FONT}`;
     ctx.fillStyle = pass < 2 ? AMBER : color;
-    ctx.fillText(['ROI #9941', 'FACE 0.71', 'FACE 0.98', 'FACE 0.998'][pass], Math.max(6, x1), Math.max(12, y1 - 6));
+    // On the right: the head pose takes the upper left corner
+    ctx.textAlign = 'right';
+    ctx.fillText(['ROI #9941', 'FACE 0.71', 'FACE 0.98', 'FACE 0.998'][pass], Math.min(w - 6, x2), Math.max(12, y1 - 6));
+    ctx.textAlign = 'left';
   }
 
   // Slow scan line

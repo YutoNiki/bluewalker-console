@@ -25,6 +25,8 @@ const KILLCHAIN_H = 34;
 const MARGIN = 10;
 const GAP = 8;
 const DOCK_RESERVE = 66;
+/** On a workspace narrower than this the shell sits on top instead of on the left */
+const NARROW = 760;
 
 /** Top edge of the desktop area. Title bars can never be dragged above this line. */
 export const WORKSPACE_TOP = TOPBAR_H + KILLCHAIN_H;
@@ -58,7 +60,7 @@ export function workspaceRect(vw: number, vh: number): Rect {
   return {
     x: MARGIN,
     y,
-    width: Math.max(vw, 760) - MARGIN * 2,
+    width: Math.max(vw, 480) - MARGIN * 2,
     height: Math.max(vh, 540) - y - DOCK_RESERVE,
   };
 }
@@ -294,6 +296,9 @@ function gridLayout(
   return best!.placement;
 }
 
+/** Thumbnails along the bottom: a second row once a single one would turn them into slivers */
+const railRows = (m: number, width: number) => (width / m < 100 ? [Math.ceil(m / 2), Math.floor(m / 2)] : [m]);
+
 /** FOCUS: shell + one dominant stage, everything else becomes a live thumbnail rail */
 function focusLayout(
   ids: WindowId[],
@@ -306,10 +311,11 @@ function focusLayout(
   const m = rail.length;
   const diag = Math.hypot(ws.width, ws.height);
   const placement: Placement = {};
-  const tw = withTerminal ? Math.round(clamp(ws.width * 0.36, 360, 700)) : 0;
+  const stacked = withTerminal && ws.width < NARROW;
+  const tw = !withTerminal ? 0 : stacked ? ws.width : Math.round(clamp(ws.width * 0.36, 360, 700));
 
   // Few thumbnails: tuck them under the shell. Many: full-width film strip along the bottom.
-  if (withTerminal && m <= 4) {
+  if (withTerminal && !stacked && m <= 4) {
     const rows = m === 0 ? 0 : m <= 2 ? 1 : 2;
     const railH = rows === 0 ? 0 : Math.round(ws.height * (rows === 1 ? 0.3 : 0.42));
     const th = rows === 0 ? ws.height : ws.height - railH - GAP;
@@ -323,14 +329,18 @@ function focusLayout(
     return placement;
   }
 
-  const railH = m === 0 ? 0 : Math.round(clamp(ws.height * 0.21, 116, 210));
+  const counts = m === 0 ? [] : railRows(m, ws.width);
+  const rowH = stacked ? clamp(ws.height * 0.13, 84, 130) : clamp(ws.height * 0.21, 116, 210);
+  const railH = Math.round(rowH * counts.length);
   const topH = m === 0 ? ws.height : ws.height - railH - GAP;
-  if (withTerminal) placement.terminal = { x: ws.x, y: ws.y, width: tw, height: topH };
-  const sx = withTerminal ? ws.x + tw + GAP : ws.x;
-  placement[stage] = { x: sx, y: ws.y, width: ws.x + ws.width - sx, height: topH };
+  const shellH = stacked ? Math.round(ws.height * 0.36) : topH;
+  if (withTerminal) placement.terminal = { x: ws.x, y: ws.y, width: tw, height: shellH };
+  const sx = withTerminal && !stacked ? ws.x + tw + GAP : ws.x;
+  const sy = stacked ? ws.y + shellH + GAP : ws.y;
+  placement[stage] = { x: sx, y: sy, width: ws.x + ws.width - sx, height: ws.y + topH - sy };
   if (m > 0) {
     const area: Rect = { x: ws.x, y: ws.y + topH + GAP, width: ws.width, height: railH };
-    Object.assign(placement, placeInSlots(rail, splitRows(area, [m]), current, diag).placement);
+    Object.assign(placement, placeInSlots(rail, splitRows(area, counts), current, diag).placement);
   }
   return placement;
 }
@@ -340,19 +350,26 @@ function cascadeLayout(ids: WindowId[], ws: Rect, withTerminal: boolean): Placem
   const placement: Placement = {};
   const n = ids.length;
   if (n === 0) return withTerminal ? { terminal: soloTerminal(ws) } : {};
-  const tw = withTerminal ? Math.round(clamp(ws.width * 0.36, 360, 700)) : 0;
-  if (withTerminal) placement.terminal = { x: ws.x, y: ws.y, width: tw, height: ws.height };
+  let x0 = ws.x;
+  let y0 = ws.y;
+  if (withTerminal && ws.width < NARROW) {
+    placement.terminal = { x: ws.x, y: ws.y, width: ws.width, height: Math.round(ws.height * 0.38) };
+    y0 += placement.terminal.height + GAP;
+  } else if (withTerminal) {
+    placement.terminal = { x: ws.x, y: ws.y, width: Math.round(clamp(ws.width * 0.36, 360, 700)), height: ws.height };
+    x0 += placement.terminal.width + GAP;
+  }
 
-  const x0 = withTerminal ? ws.x + tw + GAP : ws.x;
   const areaW = ws.x + ws.width - x0;
+  const areaH = ws.y + ws.height - y0;
   const steps = Math.max(1, n - 1);
-  const dy = Math.min(38, Math.max(24, (ws.height - 300) / steps));
+  const dy = Math.min(38, Math.max(24, (areaH - 300) / steps));
   const dx = Math.min(30, Math.max(8, (areaW - 420) / steps));
   const width = Math.round(Math.min(areaW - dx * (n - 1), 900));
-  const height = Math.round(Math.min(ws.height - dy * (n - 1), 640));
+  const height = Math.round(Math.min(areaH - dy * (n - 1), 640));
   // Center the fan in whatever room is left
   const ox = x0 + (areaW - width - dx * (n - 1)) / 2;
-  const oy = ws.y + (ws.height - height - dy * (n - 1)) / 2;
+  const oy = y0 + (areaH - height - dy * (n - 1)) / 2;
   ids.forEach((id, i) => {
     placement[id] = { x: Math.round(ox + dx * i), y: Math.round(oy + dy * i), width, height };
   });
