@@ -1224,6 +1224,16 @@ export const SCENARIOS: Scenario[] = [
   },
 ];
 
+// Sites the satellites keep revisiting in LIVE-OPS
+const REVISITS: Array<Pick<ModuleSimulationState['satellite'], 'targetLabel' | 'lockedCoords'>> = [
+  { targetLabel: 'FORWARD AIRBASE APRON', lockedCoords: '40.7000°N, 49.2000°E [STRIP-07]' },
+  { targetLabel: 'SILO #3 EXHAUST SHAFTS', lockedCoords: '47.6373°N, 106.4857°E [SILO #3]' },
+  { targetLabel: 'HT-233 RADAR VAN [93.50°E]', lockedCoords: '44.8510°N, 93.5022°E [SECTOR-09]' },
+  { targetLabel: 'WV3 0.31m CONVOY [40.4093°N]', lockedCoords: '40.4093°N, 49.8671°E [BAKU]' },
+  { targetLabel: 'OFFSHORE SWIFT VSAT UPLINK', lockedCoords: '42.6977°N, 23.3219°E [EPSG:4326]' },
+];
+const SENSORS = ['THERMAL_IR', 'SAR_SYNTHETIC', 'OPTICAL_KH11'] as const;
+
 // Authentic POSIX / Linux / GIS / SDR Endless Live-Ops Commands after Phase 10!
 const ENDLESS_TEMPLATES: Array<(cycleNum: number) => ScenarioCommand> = [
   (n) => ({
@@ -1249,10 +1259,11 @@ const ENDLESS_TEMPLATES: Array<(cycleNum: number) => ScenarioCommand> = [
       hudToasts: [{ tag: `GDAL-#${n}`, message: `ORTHO_${100 + n}.TIF PROCESSED`, accent: 'cyan' }],
       mutateState: (prev) => ({
         ...prev,
+        // The template comes round every 4th command: next site, next sensor
         satellite: {
-          ...prev.satellite,
-          orbitMode: n % 2 === 0 ? 'THERMAL_IR' : 'SAR_SYNTHETIC',
-          zoomLevel: n % 2 === 0 ? 3.8 : 2.4,
+          ...REVISITS[Math.floor(n / 4) % REVISITS.length],
+          orbitMode: SENSORS[Math.floor(n / 4) % SENSORS.length],
+          zoomLevel: n % 8 < 4 ? 2.4 : 3.8,
           scanning: true,
         },
         globe: { ...prev.globe, packetSurge: true },

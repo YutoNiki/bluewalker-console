@@ -257,12 +257,14 @@ const IRON: Array<[number, number, number]> = [
 ];
 
 /** Ironbow palette, 0 = cold, 1 = hot */
-export function thermalColor(heat: number, alpha = 1): string {
+export function ironbow(heat: number): [number, number, number] {
   const u = Math.min(0.999, Math.max(0, heat)) * (IRON.length - 1);
   const i = Math.floor(u);
   const mix = (c: number) => Math.round(IRON[i][c] + (IRON[i + 1][c] - IRON[i][c]) * (u - i));
-  return `rgba(${mix(0)}, ${mix(1)}, ${mix(2)}, ${alpha})`;
+  return [mix(0), mix(1), mix(2)];
 }
+
+export const thermalColor = (heat: number, alpha = 1): string => `rgba(${ironbow(heat).join(', ')}, ${alpha})`;
 
 const VAULT = { x: 320, y: 150 };
 const RACK_DEPTHS = [1, 1.42, 1.95, 2.65, 3.6, 5];

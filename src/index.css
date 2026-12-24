@@ -1356,6 +1356,10 @@ body,
   gap: 4px;
 }
 
+.bw-narrow-only {
+  display: none;
+}
+
 .bw-hud-tag {
   min-width: 0;
   overflow: hidden;
@@ -1495,6 +1499,11 @@ body,
   min-width: 0;
   min-height: 0;
   border-right: 1px solid rgba(0, 240, 255, 0.18);
+}
+
+.bw-sat-canvas {
+  cursor: crosshair;
+  touch-action: none;
 }
 
 .bw-bio-viewport canvas {
@@ -2593,6 +2602,9 @@ body,
 @container body (max-width: 400px) {
   .bw-wide-only {
     display: none;
+  }
+  .bw-narrow-only {
+    display: inline;
   }
 }
 
