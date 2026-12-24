@@ -1120,7 +1120,7 @@ export const SCENARIOS: Scenario[] = [
         prompt: 'root@caucasus-relay:~/ops/baku#',
         command: 'mosquitto_pub -h 10.80.2.10 -p 8883 --cafile /etc/ssl/utmc_ca.pem -t "utmc/e119/signal/override" -m \'{"jct":"1-14","nb":"GREEN","cross":"RED_HOLD"}\' -q 2',
         stdout: [
-          { text: 'Client mosq-bw91 sending PUBLISH (q2, m1, \'utmc/e119/signal/override\', ... (52 bytes))', level: 'dim' },
+          { text: 'Client mosq-bw91 sending PUBLISH (d0, q2, r0, m1, \'utmc/e119/signal/override\', ... (46 bytes))', level: 'dim' },
           { text: 'Client mosq-bw91 received PUBCOMP (Mid: 1) — 14 junctions switched to GREEN WAVE!', level: 'ok' },
         ],
         effect: {
