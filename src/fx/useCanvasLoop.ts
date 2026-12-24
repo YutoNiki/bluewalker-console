@@ -57,8 +57,9 @@ export function useCanvasLoop(draw: (frame: CanvasFrame) => void): RefObject<HTM
     ro.observe(canvas);
 
     const onMove = (e: PointerEvent) => {
-      pointer.x = e.offsetX;
-      pointer.y = e.offsetY;
+      const box = canvas.getBoundingClientRect();
+      pointer.x = e.clientX - box.left;
+      pointer.y = e.clientY - box.top;
       pointer.inside = true;
     };
     const onLeave = () => {

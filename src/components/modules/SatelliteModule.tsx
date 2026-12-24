@@ -186,7 +186,7 @@ export const SatelliteModule: React.FC<SatelliteModuleProps> = ({ state, onChang
         </div>
       </div>
       <div className="bw-cctv-canvas-wrap">
-        <canvas ref={canvasRef} className="bw-full-canvas bw-sat-canvas" title="Drag to pan, wheel to zoom, double-click to recentre" />
+        <canvas ref={canvasRef} className="bw-full-canvas bw-aim-canvas" title="Drag to pan, wheel to zoom, double-click to recentre" />
       </div>
     </div>
   );

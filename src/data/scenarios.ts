@@ -1294,11 +1294,10 @@ const ENDLESS_TEMPLATES: Array<(cycleNum: number) => ScenarioCommand> = [
       hudToasts: [{ tag: 'UHD+VCAN0', message: '9.45GHZ TX & CAN FRAMES ACTIVE', accent: 'crimson' }],
       mutateState: (prev) => ({
         ...prev,
-        radar: {
-          ...prev.radar,
-          mode: prev.radar.mode === 'DRFM_JAMMING' ? 'MASTER_OVERRIDE' : 'DRFM_JAMMING',
-          threatCount: 16 + (n % 12),
-        },
+        radar:
+          prev.radar.mode === 'DRFM_JAMMING'
+            ? { ...prev.radar, mode: 'MASTER_OVERRIDE', threatCount: 1 + (n % 4) }
+            : { ...prev.radar, mode: 'DRFM_JAMMING', threatCount: 16 + (n % 12) },
         packets: { ...prev.packets, exploitActive: true, injectedBytes: prev.packets.injectedBytes + 16384 },
       }),
     },

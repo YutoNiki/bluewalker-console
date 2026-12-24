@@ -1501,7 +1501,7 @@ body,
   border-right: 1px solid rgba(0, 240, 255, 0.18);
 }
 
-.bw-sat-canvas {
+.bw-aim-canvas {
   cursor: crosshair;
   touch-action: none;
 }
@@ -1628,17 +1628,8 @@ body,
   height: 100%;
 }
 
-.bw-radar-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 5px 8px;
-  background: rgba(4, 10, 18, 0.92);
-  border-bottom: 1px solid rgba(0, 240, 255, 0.18);
-  gap: 6px;
-}
-
 .bw-radar-status {
+  min-width: 0;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -1678,11 +1669,6 @@ body,
   text-overflow: ellipsis;
   white-space: nowrap;
   color: var(--bw-text-muted);
-}
-
-.bw-radar-btns {
-  display: flex;
-  gap: 4px;
 }
 
 .bw-radar-canvas-wrap {
@@ -2656,7 +2642,6 @@ body,
 /* Thumbnails: only the picture survives */
 @container body (max-width: 240px) or (max-height: 150px) {
   .bw-mod-toolbar,
-  .bw-radar-header,
   .bw-globe-hud-tl,
   .bw-globe-hud-br,
   .bw-voice-header,
